@@ -11,6 +11,7 @@ const RepairStatus = lazy(() => import('../pages/Repair-Status/repair-status'));
 const ServiceInstallation = lazy(() => import('../pages/service-installation/service-installation'));
 const TADA = lazy(() => import('../pages/TADA/TADA'));
 const SiteVisitOTPVerification = lazy(() => import('../pages/OTP-Verification/SiteVisitOTPVerification'));
+const CreateIndent = lazy(() => import('../pages/Create-Indent/CreateIndent'));
 
 export default function AppRoutes() {
   return (
@@ -27,6 +28,7 @@ export default function AppRoutes() {
           <Route path="/service-installation" element={<ServiceInstallation />} />
           <Route path="/tada" element={<TADA />} />
           <Route path="/site-visit-otp-verification" element={<SiteVisitOTPVerification />} />
+          <Route path="/create-indent" element={<CreateIndent />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

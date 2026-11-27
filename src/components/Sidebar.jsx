@@ -10,7 +10,8 @@ import {
   Wrench,
   ClipboardCheck,
   Car,
-  ShieldCheck
+  ShieldCheck,
+  FilePlus
 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 
@@ -29,6 +30,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { path: '/video-call', icon: Phone, label: 'Video Call' },
     { path: '/repair-status', icon: Wrench, label: 'Repair Status' },
     { path: '/material-testing', icon: Handshake, label: 'Material Testing' },
+    { path: '/create-indent', icon: FilePlus, label: 'Create Indent' },
     { path: '/tada', icon: Car, label: 'TADA' },
     { path: '/site-visit-otp-verification', icon: ShieldCheck, label: 'OTP Verification' },
     // { path: '/tally',       icon: GitCompare,   label: 'Tally' },
@@ -42,6 +44,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { path: '/video-call', icon: Phone, label: 'Video Call' },
     { path: '/repair-status', icon: Wrench, label: 'Repair Status' },
     { path: '/material-testing', icon: Handshake, label: 'Material Testing' },
+    { path: '/create-indent', icon: FilePlus, label: 'Create Indent' },
     { path: '/tada', icon: Car, label: 'TADA' },
     { path: '/site-visit-otp-verification', icon: ShieldCheck, label: 'OTP Verification' },
     // { path: '/tally',       icon: GitCompare,   label: 'Tally' },
