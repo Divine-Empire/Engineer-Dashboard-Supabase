@@ -29,7 +29,7 @@ const ORDER = {
   history: [{ column: "created_at", ascending: false }],
 };
 const COLUMNS = [
-  { key: "tadaPlanned", label: "Planned Date", defaultVisible: true },
+  { key: "tadaPlanned", label: "Planned", defaultVisible: true },
   { key: "ticketId", label: "Ticket ID", defaultVisible: true },
   { key: "sourceOfEnquiry", label: "Source of enquiry", defaultVisible: false },
   { key: "callType", label: "Call type", defaultVisible: false },
@@ -58,10 +58,11 @@ const COLUMNS = [
   { key: "equipmentsNeeded", label: "Equipments Needed", defaultVisible: true, tabs: ["history"] },
   { key: "amount", label: "Amount", defaultVisible: true, tabs: ["history"] },
   { key: "otpVerificationPlanned", label: "OTP Verification Planned", defaultVisible: true, tabs: ["history"] },
+  { key: "tadaActual", label: "Actual", defaultVisible: true, tabs: ["history"] },
   { key: "delay", label: "Delay", defaultVisible: true, tabs: ["history"] },
   { key: "quotationPdfLink", label: "Quotation PDF", defaultVisible: true },
 ];
-const DATE_KEYS = ["tadaPlanned", "timeStemp", "dateOfVisit", "travelDate", "returnDate"];
+const DATE_KEYS = ["tadaPlanned", "tadaActual", "timeStemp", "dateOfVisit", "travelDate", "returnDate"];
 const WIDE_KEYS = ["mentionIssue", "gstAddress", "siteAddress", "purposeOfTravel", "destinationInput", "companyName", "equipmentsNeeded"];
 
 // Equipments are needed only for NABL / NON-NABL tickets (matches the SSS TADA form and DB trigger, migration 0071).
@@ -81,6 +82,7 @@ const mapRow = (r) => ({
   id: r.id,
   timeStemp: r.created_at || "",
   tadaPlanned: r.tada_planned || "",
+  tadaActual: r.tada_actual || "",
   ticketId: r.ticket_id || "",
   sourceOfEnquiry: r.source_of_enquiry || "",
   callType: r.call_type || "",
@@ -119,7 +121,9 @@ const mapRow = (r) => ({
   vcEngineer: r.vc_engineer || "",
 });
 
+const DATETIME_KEYS = ["tadaPlanned", "tadaActual"];
 function cellText(key, t) {
+  if (DATETIME_KEYS.includes(key)) return t[key] ? new Date(t[key]).toLocaleString("en-IN") : "";
   if (DATE_KEYS.includes(key)) return t[key] ? formatDisplayDate(t[key]) : "";
   if (key === "quotationNo") return cleanQuotationNo(t.quotationNo);
   if (key === "equipmentsNeeded") return formatEquipments(t.equipmentsNeeded, equipmentLabelById);

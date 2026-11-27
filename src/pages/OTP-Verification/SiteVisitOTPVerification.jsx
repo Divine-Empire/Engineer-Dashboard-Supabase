@@ -38,6 +38,8 @@ const ALL_COLUMNS = [
   { key: "machineName", label: "Machine Name", tabs: ["pending"] },
   { key: "svEngineer", label: "Site Visit Engineer", tabs: ["pending"] },
   { key: "vcEngineer", label: "Video Call Engineer", tabs: ["pending"] },
+  { key: "otpPlanned", label: "Planned", tabs: ["pending", "history"] },
+  { key: "otpActual", label: "Actual", tabs: ["history"] },
   { key: "travelDate", label: "Travel Date", tabs: ["pending"] },
   { key: "returnDate", label: "Return Date", tabs: ["pending"] },
   { key: "siteVisitDate", label: "Site Visit Date", tabs: ["history"] },
@@ -49,7 +51,7 @@ const ALL_COLUMNS = [
   { key: "locallyPurchasedSpares", label: "Locally Purchased Spares", tabs: ["history"] },
   { key: "delay", label: "Delay", tabs: ["history"] },
 ];
-const DATE_KEYS = ["timeStemp", "travelDate", "returnDate", "siteVisitDate"];
+const DATE_KEYS = ["otpPlanned", "otpActual", "timeStemp", "travelDate", "returnDate", "siteVisitDate"];
 const LINK_KEYS = ["serviceReportFile", "quatationReceive", "video"];
 
 // View row -> the shape the row renderers and the verification form already use.
@@ -66,6 +68,8 @@ const mapRow = (r) => ({
   svEngineer: r.sv_engineer || "",
   vcEngineer: r.vc_engineer || "",
   CREName: r.cre_name || "",
+  otpPlanned: r.otp_planned || "",
+  otpActual: r.otp_actual || "",
   travelDate: r.travel_date || "",
   returnDate: r.return_date || "",
   siteVisitOtp: r.site_visit_otp || "",
@@ -82,7 +86,9 @@ const mapRow = (r) => ({
 // Minutes late, always >= 0 (or "-" when no delay was computed).
 const delayText = (m) => (m === null || m === undefined ? "-" : `${m} min`);
 
+const DATETIME_KEYS = ["otpPlanned", "otpActual"];
 function cellText(key, t) {
+  if (DATETIME_KEYS.includes(key)) return t[key] ? new Date(t[key]).toLocaleString("en-IN") : "";
   if (DATE_KEYS.includes(key)) return t[key] ? formatDisplayDate(t[key]) : "";
   if (key === "delay") return delayText(t.delayMinutes);
   return t[key] || "";

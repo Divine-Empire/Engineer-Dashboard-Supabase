@@ -39,6 +39,8 @@ const ALL_COLUMNS = [
   { key: 'videoCallServicesSolve', label: 'Video Call Services Solve', defaultVisible: true, tabs: ['history'] },
   { key: 'otpVerifications', label: 'OTP Verifications', defaultVisible: true, tabs: ['history'] },
   { key: 'enquiryItemList', label: 'Enquiry Item List', defaultVisible: true },
+  { key: 'planned', label: 'Planned', defaultVisible: true },
+  { key: 'actual', label: 'Actual', defaultVisible: true, tabs: ['history'] },
   { key: 'videoCallTime', label: 'Call Time', defaultVisible: true },
   { key: 'timeStemp', label: 'Date', defaultVisible: true },
   { key: 'sourceOfEnquiry', label: 'Source of enquiry', defaultVisible: false },
@@ -140,8 +142,8 @@ const mapRow = (r) => {
     serviceLocation: s(r.service_location),
     otp: s(r.otp),
     afterVideoCallGenerateOTP: s(r.otp),
-    planned2: 'planned',
-    actual2: isPending ? '' : s(r.attempt_created_at),
+    planned: s(r.planned_at),
+    actual: isPending ? '' : s(r.attempt_created_at),
     videoCallServicesSolve: s(r.enquiry_solved),
     serviceType: s(r.service_type),
     otpVarificationStatus: s(r.regeneration_status),
@@ -191,6 +193,9 @@ function renderCell(key, t) {
   switch (key) {
     case 'timeStemp':
       return <Cell key={key}>{formatDate(t.timeStemp)}</Cell>;
+    case 'planned':
+    case 'actual':
+      return <Cell key={key}>{t[key] ? formatDate(t[key]) : '-'}</Cell>;
     case 'ticketId':
       return <td key={key} className="px-3.5 py-2 whitespace-nowrap align-middle"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{t.ticketId}</span></td>;
     case 'clientName':
