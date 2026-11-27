@@ -109,12 +109,14 @@ function mapRow(row) {
 
 async function listRows(admin, q) {
   // Admins track every EDS-sourced indent (scope=all); engineers only ever see their own.
+  // Single unified list (no Pending/History split) — the Stage filter on the frontend
+  // narrows by current_stage instead.
   const scope = String(q.scope || '').trim();
   const engineerName = String(q.engineerName || '').trim();
   if (scope !== 'all' && !engineerName) throw new HttpError(400, 'engineerName is required');
 
-  const tab = ['pending', 'history'].includes(q.tab) ? q.tab : 'pending';
   const search = String(q.search || '').trim().toLowerCase();
+  const stage = String(q.stage || '').trim();
 
   const rows = await fetchAll(() => {
     let query = admin.from('pfms_indent_generation').select('*').eq('source_system', 'EDS');
@@ -123,17 +125,16 @@ async function listRows(admin, q) {
   });
 
   const mapped = rows.map(mapRow);
-  const counts = { pending: 0, completed: 0 };
-  mapped.forEach((r) => { counts[r.status] += 1; });
 
   const matches = (r) => {
+    if (stage && r.data.currentStage !== stage) return false;
     if (!search) return true;
     const d = r.data;
-    return [d.indentNumber, d.itemName, d.itemCode, d.category].some((v) => String(v || '').toLowerCase().includes(search));
+    return [d.indentNumber, d.itemName, d.itemCode, d.category, d.createdBy].some((v) => String(v || '').toLowerCase().includes(search));
   };
 
-  const filtered = mapped.filter((r) => r.status === tab.replace('history', 'completed') && matches(r));
-  return { rows: filtered, counts };
+  const stageOptions = [...new Set(mapped.map((r) => r.data.currentStage).filter(Boolean))];
+  return { rows: mapped.filter(matches), stageOptions };
 }
 
 // Verbatim port of Purchase-FMS-Supabase app/api/helper/plannedCalculator.ts

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Plus, FileText, Upload, X, Loader2 } from 'lucide-react';
 import ModalWrapper from '../../components/ModalWrapper';
-import { StatusTabs, FilterSearch, FilterChips, DataTable, StatusBadge } from '../../components/shared';
+import { FilterSearch, FilterChips, DataTable, StatusBadge, filterControlClass } from '../../components/shared';
 import toast from 'react-hot-toast';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { pfmsSupabase } from '../../lib/supabase/pfmsClient';
@@ -78,27 +78,33 @@ function SearchableSelect({ value, onChange, options, placeholder, disabled }) {
 
 const emptyItem = { category: '', itemName: '', itemCode: '', quantity: '', uom: '' };
 
+const STAGE_TONES = {
+  'Indent Raised': 'info',
+  'Approved - In Procurement': 'warning',
+  Rejected: 'danger',
+  Completed: 'success',
+};
+
 export default function CreateIndent() {
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
   const engineerName = user?.name || '';
   const isAdmin = user?.role === 'ADMIN';
 
-  const [tab, setTabState] = useState('pending');
-  const [search, setSearchState] = useState('');
+  const [search, setSearch] = useState('');
   const debouncedSearch = useDebounced(search, 350);
-  const setTab = (t) => setTabState(t);
-  const setSearch = (v) => setSearchState(v);
+  const [stageFilter, setStageFilter] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
 
   // Admins track every EDS-sourced indent across all engineers; engineers only see their own
-  // (see api/create-indent.js listRows). Only Engineers can raise a new indent.
+  // (see api/create-indent.js listRows). Only Engineers can raise a new indent. One unified
+  // list (no Pending/History split) — the Stage dropdown narrows it by current_stage instead.
   const listParams = isAdmin
-    ? { action: 'list', tab, search: debouncedSearch, scope: 'all' }
-    : { action: 'list', tab, search: debouncedSearch, engineerName };
+    ? { action: 'list', search: debouncedSearch, stage: stageFilter, scope: 'all' }
+    : { action: 'list', search: debouncedSearch, stage: stageFilter, engineerName };
   const listQ = useQuery({
-    queryKey: ['ci', 'list', tab, debouncedSearch, isAdmin ? 'all' : engineerName],
+    queryKey: ['ci', 'list', debouncedSearch, stageFilter, isAdmin ? 'all' : engineerName],
     queryFn: () => apiRequest(`/api/create-indent?${new URLSearchParams(listParams)}`),
     enabled: isAdmin || !!engineerName,
     placeholderData: keepPreviousData,
@@ -111,23 +117,29 @@ export default function CreateIndent() {
   });
 
   const rows = listQ.data?.rows ?? [];
-  const counts = listQ.data?.counts;
+  const stageOptions = listQ.data?.stageOptions ?? [];
 
   const reload = useCallback(() => queryClient.invalidateQueries({ queryKey: ['ci'] }), [queryClient]);
 
-  const tabs = [
-    { id: 'pending', label: 'Pending', count: counts?.pending },
-    { id: 'history', label: 'History', count: counts?.completed },
+  const chips = [
+    ...(debouncedSearch ? [{ key: 'search', label: `Search: ${debouncedSearch}`, onRemove: () => setSearch('') }] : []),
+    ...(stageFilter ? [{ key: 'stage', label: `Stage: ${stageFilter}`, onRemove: () => setStageFilter('') }] : []),
   ];
-  const isPending = tab === 'pending';
-  const chips = debouncedSearch ? [{ key: 'search', label: `Search: ${debouncedSearch}`, onRemove: () => setSearch('') }] : [];
   const hasValue = (v) => v && v !== '-';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusTabs tabs={tabs} activeTab={tab} onChange={setTab} label="Create indent views" />
-        <FilterSearch value={search} onChange={setSearch} placeholder="Search indent, item, category..." className="min-w-[220px] flex-1" />
+      <div className="flex flex-nowrap items-center gap-2">
+        <FilterSearch value={search} onChange={setSearch} placeholder="Search indent, item, category..." className="min-w-0 flex-1" />
+        <select
+          aria-label="Filter by stage"
+          value={stageFilter}
+          onChange={(e) => setStageFilter(e.target.value)}
+          className={`${filterControlClass} !w-auto min-w-[140px] max-w-[220px] shrink-0`}
+        >
+          <option value="">All Stages</option>
+          {stageOptions.map((s) => (<option key={s} value={s}>{s}</option>))}
+        </select>
         <button
           type="button"
           onClick={() => {
@@ -139,7 +151,7 @@ export default function CreateIndent() {
           }}
           aria-disabled={isAdmin}
           title={isAdmin ? 'Admins cannot raise indents' : undefined}
-          className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors ${
             isAdmin
               ? 'bg-secondary text-muted-foreground cursor-not-allowed'
               : 'bg-primary text-primary-foreground hover:bg-primary/90'
@@ -149,11 +161,11 @@ export default function CreateIndent() {
           Raise Indent
         </button>
       </div>
-      <FilterChips chips={chips} onClearAll={() => setSearch('')} />
+      <FilterChips chips={chips} onClearAll={() => { setSearch(''); setStageFilter(''); }} />
 
       <div className="min-h-0 flex-1">
         <DataTable
-          ariaLabel={isPending ? 'Pending indents' : 'Indent history'}
+          ariaLabel="Indents"
           headers={[
             'Indent No.',
             ...(isAdmin ? ['Created By'] : []),
@@ -163,13 +175,13 @@ export default function CreateIndent() {
           loading={listQ.isPending}
           error={listQ.error ? listQ.error.message || 'Failed to load' : null}
           onRetry={reload}
-          emptyTitle={chips.length ? 'No indents match this search' : isPending ? 'No pending indents' : 'No indent history yet'}
+          emptyTitle={chips.length ? 'No indents match these filters' : 'No indents raised yet'}
           showFooter={false}
           renderCard={(r) => (
             <div key={r.id} className="space-y-2 rounded-lg border bg-card p-3 text-xs shadow-sm">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-semibold text-foreground">{r.data.indentNumber}</p>
-                <StatusBadge tone={isPending ? 'warning' : 'success'}>{r.data.currentStage || r.data.status}</StatusBadge>
+                <StatusBadge tone={STAGE_TONES[r.data.currentStage] || 'neutral'}>{r.data.currentStage || r.data.status}</StatusBadge>
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-2">
                 {isAdmin && <div className="col-span-2"><dt className="text-muted-foreground">Created By</dt><dd className="font-semibold">{r.data.createdBy}</dd></div>}
@@ -188,7 +200,7 @@ export default function CreateIndent() {
               <td className="px-3.5 py-2 text-xs text-foreground align-middle">{r.data.quantity} {r.data.uom}</td>
               <td className="px-3.5 py-2 text-xs text-foreground align-middle">{r.data.warehouseLocation || '-'}</td>
               <td className="px-3.5 py-2 text-xs text-foreground align-middle">{r.data.leadTime || '-'}</td>
-              <td className="px-3.5 py-2 align-middle"><StatusBadge tone={isPending ? 'warning' : 'success'}>{r.data.currentStage || r.data.status}</StatusBadge></td>
+              <td className="px-3.5 py-2 align-middle"><StatusBadge tone={STAGE_TONES[r.data.currentStage] || 'neutral'}>{r.data.currentStage || r.data.status}</StatusBadge></td>
               <td className="px-3.5 py-2 text-xs align-middle">
                 {hasValue(r.data.attachment) ? (
                   <a href={r.data.attachment} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-primary underline">
