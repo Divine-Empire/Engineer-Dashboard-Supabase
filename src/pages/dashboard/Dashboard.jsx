@@ -516,6 +516,8 @@ export default function Dashboard() {
     videoCall: "",
     newCategory: "",
     videoCallTime: "",
+    sitePersonName: "",
+    sitePersonNumber: "",
     engineerAssign: "",
   });
 
@@ -769,7 +771,11 @@ export default function Dashboard() {
     }
     if (newEnquiryData.videoCall === "Yes") {
       if (!newEnquiryData.videoCallTime) {
-        alert("Error: Video-Call Time is required");
+        alert("Error: Video-Call Date & Time is required");
+        return;
+      }
+      if (newEnquiryData.sitePersonNumber && !/^\d{10}$/.test(newEnquiryData.sitePersonNumber)) {
+        alert("Error: Site-Person Number must be 10 digits");
         return;
       }
       if (!newEnquiryData.engineerAssign) {
@@ -830,7 +836,11 @@ export default function Dashboard() {
           machine_photo: isLocWarehouse ? (newEnquiryData.machinePhoto || "") : "",
           video_call: newEnquiryData.videoCall || "",
           sub_category: newFormSelectedCategories.join(", "),
-          video_call_time: newEnquiryData.videoCallTime || "",
+          video_call_time: newEnquiryData.videoCall === "Yes" && newEnquiryData.videoCallTime
+            ? newEnquiryData.videoCallTime
+            : "",
+          site_person_name: newEnquiryData.videoCall === "Yes" ? (newEnquiryData.sitePersonName || "").trim() : "",
+          site_person_number: newEnquiryData.videoCall === "Yes" ? (newEnquiryData.sitePersonNumber || "").trim() : "",
           engineer_assign: newEnquiryData.engineerAssign || "",
         };
 
@@ -863,6 +873,8 @@ export default function Dashboard() {
           videoCall: "",
           newCategory: "",
           videoCallTime: "",
+          sitePersonName: "",
+          sitePersonNumber: "",
           engineerAssign: ""
         });
         setNewFormSelectedMachines([]);
@@ -893,7 +905,11 @@ export default function Dashboard() {
           machine_photo: isLocWarehouse ? (newEnquiryData.machinePhoto || "") : "",
           video_call: newEnquiryData.videoCall || "",
           sub_category: newFormSelectedCategories.join(", "),
-          video_call_time: newEnquiryData.videoCallTime || "",
+          video_call_time: newEnquiryData.videoCall === "Yes" && newEnquiryData.videoCallTime
+            ? newEnquiryData.videoCallTime
+            : "",
+          site_person_name: newEnquiryData.videoCall === "Yes" ? (newEnquiryData.sitePersonName || "").trim() : "",
+          site_person_number: newEnquiryData.videoCall === "Yes" ? (newEnquiryData.sitePersonNumber || "").trim() : "",
           engineer_assign: newEnquiryData.engineerAssign || "",
           // OTP only when Video-Call is "Yes", same as the old sheet logic.
           otp: newEnquiryData.videoCall === "Yes" ? generateSixDigitOTP() : "",
@@ -940,6 +956,8 @@ export default function Dashboard() {
           videoCall: "",
           newCategory: "",
           videoCallTime: "",
+          sitePersonName: "",
+          sitePersonNumber: "",
           engineerAssign: ""
         });
         setNewFormSelectedMachines([]);
@@ -989,6 +1007,8 @@ export default function Dashboard() {
                 videoCall: "",
                 newCategory: "",
                 videoCallTime: "",
+                sitePersonName: "",
+                sitePersonNumber: "",
                 engineerAssign: "",
                 serialNumOfMachines: ""
               });
@@ -1495,8 +1515,8 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              <div className={`md:col-span-2 grid grid-cols-1 ${newEnquiryData.videoCall === "Yes" ? "md:grid-cols-3" : "md:grid-cols-2"} gap-4`}>
-                <div className="space-y-1">
+              <div className={`md:col-span-2 grid grid-cols-1 ${newEnquiryData.videoCall === "Yes" ? "md:grid-cols-6" : "md:grid-cols-2"} gap-4`}>
+                <div className={`space-y-1${newEnquiryData.videoCall === "Yes" ? " md:col-span-2" : ""}`}>
                   <Label className="text-sm">Video-Call</Label>
                   <Select
                     onValueChange={(value) => setNewEnquiryData(prev => ({ ...prev, videoCall: value }))}
@@ -1514,16 +1534,16 @@ export default function Dashboard() {
 
                 {newEnquiryData.videoCall === "Yes" && (
                   <>
-                    <div className="space-y-1 animate-in fade-in duration-300">
-                      <Label className="text-sm">Video-Call Time *</Label>
+                    <div className="space-y-1 animate-in fade-in duration-300 md:col-span-2">
+                      <Label className="text-sm">Video-Call at (9:30 AM-7:30 PM)*</Label>
                       <Input
-                        type="time"
+                        type="datetime-local"
                         value={newEnquiryData.videoCallTime || ""}
                         onChange={(e) => setNewEnquiryData(prev => ({ ...prev, videoCallTime: e.target.value }))}
                         required
                       />
                     </div>
-                    <div className="space-y-1 animate-in fade-in duration-300">
+                    <div className="space-y-1 animate-in fade-in duration-300 md:col-span-2">
                       <Label className="text-sm">Engineer-Assigned *</Label>
                       <Select
                         onValueChange={(value) => setNewEnquiryData(prev => ({ ...prev, engineerAssign: value }))}
@@ -1542,6 +1562,25 @@ export default function Dashboard() {
                             ))}
                         </SelectContent>
                       </Select>
+                    </div>
+                    <div className="space-y-1 animate-in fade-in duration-300 md:col-span-3">
+                      <Label className="text-sm">Site-Person Name</Label>
+                      <Input
+                        value={newEnquiryData.sitePersonName || ""}
+                        onChange={(e) => setNewEnquiryData(prev => ({ ...prev, sitePersonName: e.target.value }))}
+                        placeholder="Enter site person name"
+                      />
+                    </div>
+                    <div className="space-y-1 animate-in fade-in duration-300 md:col-span-3">
+                      <Label className="text-sm">Site-Person Number</Label>
+                      <Input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={10}
+                        value={newEnquiryData.sitePersonNumber || ""}
+                        onChange={(e) => setNewEnquiryData(prev => ({ ...prev, sitePersonNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }))}
+                        placeholder="Enter 10-digit number"
+                      />
                     </div>
                   </>
                 )}

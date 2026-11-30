@@ -31,6 +31,8 @@ const ALL_COLUMNS = [
   { key: 'ticketId', label: 'Ticket-ID', defaultVisible: true },
   { key: 'companyName', label: 'Company Name', defaultVisible: true },
   { key: 'clientName', label: 'Client Name', defaultVisible: true },
+  { key: 'sitePersonName', label: 'Site-Person Name', defaultVisible: true },
+  { key: 'sitePersonNumber', label: 'Site-Person Number', defaultVisible: true },
   { key: 'phoneNumber', label: 'Phone Number', defaultVisible: true },
   { key: 'machineName', label: 'Machine Name', defaultVisible: true },
   { key: 'mentionIssue', label: 'Mention Issue', defaultVisible: true },
@@ -38,10 +40,10 @@ const ALL_COLUMNS = [
   { key: 'engineerAssign', label: 'Engineer Assign', defaultVisible: true, adminOnly: true },
   { key: 'videoCallServicesSolve', label: 'Video Call Services Solve', defaultVisible: true, tabs: ['history'] },
   { key: 'otpVerifications', label: 'OTP Verifications', defaultVisible: true, tabs: ['history'] },
-  { key: 'enquiryItemList', label: 'Enquiry Item List', defaultVisible: true },
+  { key: 'ticketAttachment', label: 'Ticket Attachment', defaultVisible: true },
   { key: 'planned', label: 'Planned', defaultVisible: true },
   { key: 'actual', label: 'Actual', defaultVisible: true, tabs: ['history'] },
-  { key: 'videoCallTime', label: 'Call Time', defaultVisible: true },
+  { key: 'callingTime', label: 'Calling Time', defaultVisible: true },
   { key: 'timeStemp', label: 'Date', defaultVisible: true },
   { key: 'sourceOfEnquiry', label: 'Source of enquiry', defaultVisible: false },
   { key: 'callType', label: 'Call type', defaultVisible: false },
@@ -65,6 +67,17 @@ const formatTime12hrFromHHMM = (timeStr) => {
   h = h % 12;
   if (h === 0) h = 12;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")} ${period}`;
+};
+
+// sss_tickets.video_call_time: "YYYY-MM-DDTHH:MM" (new) or "HH:MM" only (legacy tickets)
+// -> "dd/mm/yyyy hh:mm AM/PM" (time only for legacy rows).
+const formatCallingTime = (v) => {
+  const str = String(v || "").trim();
+  if (!str) return "";
+  const [datePart, timePart] = str.includes("T") ? str.split("T") : ["", str];
+  const t12 = formatTime12hrFromHHMM(formatCallTime(timePart));
+  const m = datePart.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${t12}` : t12;
 };
 
 const formatCallTime = (timeStr) => {
@@ -129,7 +142,9 @@ const mapRow = (r) => {
     clientType: s(r.client_type),
     gstNo: s(r.gst_no),
     mentionIssue: s(r.mention_issue),
-    enquiryItemList: s(r.enquiry_item_list),
+    ticketAttachment: s(r.enquiry_item_list),
+    sitePersonName: s(r.site_person_name),
+    sitePersonNumber: s(r.site_person_number),
     machineName: s(r.machine_name),
     enquiryType: s(r.enquiry_type),
     siteName: s(r.site_address),
@@ -152,6 +167,7 @@ const mapRow = (r) => {
     remarks: s(r.remarks),
     itemQty: r.item_qty ? JSON.stringify(r.item_qty) : '',
     videoCallTime: formatCallTime(s(r.video_call_time)),
+    callingTime: formatCallingTime(s(r.video_call_time)),
   };
 };
 
@@ -200,11 +216,11 @@ function renderCell(key, t) {
       return <td key={key} className="px-3.5 py-2 whitespace-nowrap align-middle"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{t.ticketId}</span></td>;
     case 'clientName':
       return <Cell key={key} className="font-semibold">{t.clientName || '-'}</Cell>;
-    case 'enquiryItemList':
+    case 'ticketAttachment':
       return (
         <td key={key} className="px-3.5 py-2 text-xs align-middle">
-          {t.enquiryItemList ? (
-            <a href={t.enquiryItemList} target="_blank" rel="noreferrer" className="font-semibold text-primary underline hover:text-brand-800">View</a>
+          {t.ticketAttachment ? (
+            <a href={t.ticketAttachment} target="_blank" rel="noreferrer" className="font-semibold text-primary underline hover:text-brand-800">View</a>
           ) : (
             '-'
           )}
@@ -217,8 +233,8 @@ function renderCell(key, t) {
       const skipped = t.otpVarificationStatus === 'Skipped';
       return <td key={key} className="px-3.5 py-2 text-xs align-middle"><StatusBadge tone={verified ? 'success' : skipped ? 'info' : 'danger'}>{verified ? 'Verified' : skipped ? 'Skipped' : 'Not Verified'}</StatusBadge></td>;
     }
-    case 'videoCallTime':
-      return <Cell key={key}>{t.videoCallTime || 'N/A'}</Cell>;
+    case 'callingTime':
+      return <Cell key={key}>{t.callingTime || 'N/A'}</Cell>;
     default:
       return <Cell key={key}>{t[key] || '-'}</Cell>;
   }
@@ -357,8 +373,8 @@ export default function VideoCall() {
                     <div key={c.key} className={['mentionIssue', 'remarks', 'gstAddress', 'siteAddress', 'companyName'].includes(c.key) ? 'col-span-2' : ''}>
                       <dt className="text-muted-foreground">{c.label}</dt>
                       <dd className="break-words font-medium">
-                        {c.key === 'enquiryItemList' ? (
-                          <a href={ticket.enquiryItemList} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">View</a>
+                        {c.key === 'ticketAttachment' ? (
+                          <a href={ticket.ticketAttachment} target="_blank" rel="noreferrer" className="font-semibold text-primary underline">View</a>
                         ) : (
                           ticket[c.key]
                         )}
@@ -525,7 +541,7 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
         ticketId: sale.ticketId,
         issue: sale.mentionIssue,
         engineerName: sale.engineerAssign,
-        dateStr: formatDate(sale.timeStemp),
+        dateStr: formatDate(String(sale.callingTime || '').match(/^\d{2}\/\d{2}\/\d{4}/)?.[0] ? sale.callingTime.slice(6, 10) + '-' + sale.callingTime.slice(3, 5) + '-' + sale.callingTime.slice(0, 2) : sale.timeStemp),
         timeStr: formatTime12hrFromHHMM(sale.videoCallTime),
         otp: sixDigitNumber,
       }).then(({ success, error: sendError }) => {
