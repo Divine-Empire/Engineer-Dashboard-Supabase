@@ -19,6 +19,8 @@ import { useAuthStore } from '../../store/authStore';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { supabase } from '../../lib/supabase/client';
 import { computeStagePlanned } from '../../lib/supabase/stagePlanning';
+import { MultiSelect } from '../../components/ui/multi-select';
+import { enquiryTypeText } from '../../lib/enquiryType';
 
 //------------------------------------------------
 //*ADDITIONAL IMPORTS NEEDED FOR NEW ENQUIRY MODAL
@@ -152,7 +154,7 @@ const mapVcRow = (r) => ({
   ticketId: r.ticket_id || '',
   clientName: r.client_name || '',
   companyName: r.company_name || '',
-  category: r.category || '',
+  enquiryType: enquiryTypeText(r.enquiry_type),
   phoneNumber: r.phone_number || '',
   actual2: r.is_pending ? '' : String(r.attempt_created_at || '').trim(),
 });
@@ -508,7 +510,7 @@ export default function Dashboard() {
     siteAddress: "",
     gstNo: "",
     machineName: "",
-    category: "",
+    enquiryType: [],
     mentionIssue: "",
     serviceLocation: "",
     challanCopy: "",
@@ -526,12 +528,6 @@ export default function Dashboard() {
   const [showMachineDropdown, setShowMachineDropdown] = useState(false);
 
   const [machineSearchQuery, setMachineSearchQuery] = useState("");
-
-  const [newFormSelectedCategories, setNewFormSelectedCategories] = useState([]);
-
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
-
-  const [categorySearchQuery, setCategorySearchQuery] = useState("");
 
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -560,7 +556,6 @@ export default function Dashboard() {
     const handleClickOutside = (event) => {
       if (!event.target.closest(".dropdown-container")) {
         setShowMachineDropdown(false);
-        setShowCategoryDropdown(false);
       }
     };
 
@@ -655,8 +650,7 @@ export default function Dashboard() {
   // (kept the same names the form/render code already expects).
   const DROPDOWN_CATEGORY_KEY_MAP = {
     call_type: "Call type",
-    category: "Category",
-    sub_category: "Requirement Service Category",
+    enquiry_type: "Enquiry Type",
     enquiry_receiver_name: "Enquiry Receiver Name",
     machine_name: "Machine Name",
     service_location: "Service Location",
@@ -761,12 +755,8 @@ export default function Dashboard() {
       alert("Error: Phone Number is required");
       return;
     }
-    if (!newEnquiryData.category) {
+    if (!newEnquiryData.enquiryType || newEnquiryData.enquiryType.length === 0) {
       alert("Error: Enquiry-Type is required");
-      return;
-    }
-    if (newFormSelectedCategories.length === 0) {
-      alert("Error: Category is required");
       return;
     }
     if (newEnquiryData.videoCall === "Yes") {
@@ -829,13 +819,12 @@ export default function Dashboard() {
           site_address: newEnquiryData.siteAddress || "",
           gst_no: newEnquiryData.gstNo || "",
           machine_name: newFormSelectedMachines.join(", "),
-          category: newEnquiryData.category || "",
+          enquiry_type: newEnquiryData.enquiryType || [],
           mention_issue: newEnquiryData.mentionIssue || "",
           service_location: newEnquiryData.serviceLocation || "",
           challan_copy: isLocWarehouse ? (newEnquiryData.challanCopy || "") : "",
           machine_photo: isLocWarehouse ? (newEnquiryData.machinePhoto || "") : "",
           video_call: newEnquiryData.videoCall || "",
-          sub_category: newFormSelectedCategories.join(", "),
           video_call_time: newEnquiryData.videoCall === "Yes" && newEnquiryData.videoCallTime
             ? newEnquiryData.videoCallTime
             : "",
@@ -865,7 +854,7 @@ export default function Dashboard() {
           siteAddress: "",
           gstNo: "",
           machineName: "",
-          category: "",
+          enquiryType: [],
           mentionIssue: "",
           serviceLocation: "",
           challanCopy: "",
@@ -878,7 +867,6 @@ export default function Dashboard() {
           engineerAssign: ""
         });
         setNewFormSelectedMachines([]);
-        setNewFormSelectedCategories([]);
         setIsEditMode(false);
         setEditingTicket(null);
         queryClient.invalidateQueries({ queryKey: ['dash'] });
@@ -898,13 +886,12 @@ export default function Dashboard() {
           site_address: newEnquiryData.siteAddress || "",
           gst_no: newEnquiryData.gstNo || "",
           machine_name: newFormSelectedMachines.join(", "),
-          category: newEnquiryData.category || "",
+          enquiry_type: newEnquiryData.enquiryType || [],
           mention_issue: newEnquiryData.mentionIssue || "",
           service_location: newEnquiryData.serviceLocation || "",
           challan_copy: isLocWarehouse ? (newEnquiryData.challanCopy || "") : "",
           machine_photo: isLocWarehouse ? (newEnquiryData.machinePhoto || "") : "",
           video_call: newEnquiryData.videoCall || "",
-          sub_category: newFormSelectedCategories.join(", "),
           video_call_time: newEnquiryData.videoCall === "Yes" && newEnquiryData.videoCallTime
             ? newEnquiryData.videoCallTime
             : "",
@@ -948,7 +935,7 @@ export default function Dashboard() {
           siteAddress: "",
           gstNo: "",
           machineName: "",
-          category: "",
+          enquiryType: [],
           mentionIssue: "",
           serviceLocation: "",
           challanCopy: "",
@@ -961,7 +948,6 @@ export default function Dashboard() {
           engineerAssign: ""
         });
         setNewFormSelectedMachines([]);
-        setNewFormSelectedCategories([]);
         queryClient.invalidateQueries({ queryKey: ['dash'] });
       }
     } catch (error) {
@@ -999,7 +985,7 @@ export default function Dashboard() {
                 siteAddress: "",
                 gstNo: "",
                 machineName: "",
-                category: "",
+                enquiryType: [],
                 mentionIssue: "",
                 serviceLocation: "",
                 challanCopy: "",
@@ -1013,7 +999,6 @@ export default function Dashboard() {
                 serialNumOfMachines: ""
               });
               setNewFormSelectedMachines([]);
-              setNewFormSelectedCategories([]);
               setShowNewEnquiryForm(true);
             }}
             className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
@@ -1076,7 +1061,7 @@ export default function Dashboard() {
           <div className="h-[420px]">
             <DataTable
               ariaLabel="Latest video call tickets"
-              headers={['Ticket-ID', 'Date', 'Client', 'Category', 'Phone Number', 'Status']}
+              headers={['Ticket-ID', 'Date', 'Client', 'Enquiry Type', 'Phone Number', 'Status']}
               data={filteredTickets}
               loading={vcListQ.isPending}
               error={vcListQ.error ? vcListQ.error.message : null}
@@ -1088,7 +1073,7 @@ export default function Dashboard() {
                   <td className="px-3.5 py-2 whitespace-nowrap align-middle"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{ticket.ticketId}</span></td>
                   <td className="px-3.5 py-2 text-xs text-muted-foreground whitespace-nowrap align-middle">{formatDate(ticket.timeStemp)}</td>
                   <td className="px-3.5 py-2 text-xs font-semibold text-foreground align-middle"><div className="max-w-[160px] truncate" title={ticket.clientName || ticket.companyName}>{ticket.clientName || ticket.companyName}</div></td>
-                  <td className="px-3.5 py-2 text-xs text-foreground align-middle"><div className="max-w-[120px] truncate" title={ticket.category}>{ticket.category || '-'}</div></td>
+                  <td className="px-3.5 py-2 text-xs text-foreground align-middle"><div className="max-w-[120px] truncate" title={ticket.enquiryType}>{ticket.enquiryType || '-'}</div></td>
                   <td className="px-3.5 py-2 text-xs text-foreground whitespace-nowrap align-middle">{ticket.phoneNumber || "-"}</td>
                   <td className="px-3.5 py-2 align-middle"><StatusBadge tone={ticket.actual2 === "" ? "warning" : "success"}>{ticket.actual2 === "" ? "Pending" : "Solved"}</StatusBadge></td>
                 </tr>
@@ -1102,7 +1087,7 @@ export default function Dashboard() {
                   <dl className="grid grid-cols-2 gap-2">
                     <div><dt className="text-muted-foreground">Date</dt><dd className="font-semibold">{formatDate(ticket.timeStemp)}</dd></div>
                     <div><dt className="text-muted-foreground">Client</dt><dd className="truncate font-semibold" title={ticket.clientName || ticket.companyName}>{ticket.clientName || ticket.companyName}</dd></div>
-                    <div><dt className="text-muted-foreground">Category</dt><dd className="truncate font-semibold">{ticket.category || '-'}</dd></div>
+                    <div><dt className="text-muted-foreground">Enquiry Type</dt><dd className="truncate font-semibold">{ticket.enquiryType || '-'}</dd></div>
                     <div><dt className="text-muted-foreground">Phone</dt><dd className="font-semibold">{ticket.phoneNumber || "-"}</dd></div>
                   </dl>
                 </div>
@@ -1400,118 +1385,12 @@ export default function Dashboard() {
 
                 <div className="space-y-1">
                   <Label className="text-sm">Enquiry-Type *</Label>
-                  <Select
-                    onValueChange={(value) => setNewEnquiryData(prev => ({ ...prev, category: value }))}
-                    value={newEnquiryData.category}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select Enquiry-Type" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white border border-gray-300 rounded-md shadow-lg">
-                      {[...new Set(enquiryMasterData[0]?.["Requirement Service Category"] || [])]
-                        .filter(Boolean)
-                        .map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1 relative dropdown-container">
-                  <Label className="text-sm">Category *</Label>
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowCategoryDropdown(!showCategoryDropdown);
-                        setShowMachineDropdown(false);
-                      }}
-                      className="flex h-10 w-full items-center justify-between rounded-md border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <span className="text-gray-500">Select category(ies)</span>
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="24"
-                        height="24"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-4 w-4 opacity-50"
-                      >
-                        <path d="m6 9 6 6 6-6" />
-                      </svg>
-                    </button>
-
-                    {showCategoryDropdown && (
-                      <div className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg">
-                        <div className="px-2 py-1 sticky top-0 bg-white z-10">
-                          <Input
-                            placeholder="Search category..."
-                            value={categorySearchQuery}
-                            onChange={(e) => setCategorySearchQuery(e.target.value)}
-                            className="h-8 text-xs border-gray-200"
-                          />
-                        </div>
-                        <div className="mt-1">
-                          {[...new Set(enquiryMasterData[0]?.["Category"] || [])]
-                            .filter(Boolean)
-                            .filter(option =>
-                              option.toLowerCase().includes(categorySearchQuery.toLowerCase())
-                            )
-                            .map((option) => (
-                              <button
-                                key={option}
-                                type="button"
-                                disabled={newFormSelectedCategories.includes(option)}
-                                onClick={() => {
-                                  if (!newFormSelectedCategories.includes(option)) {
-                                    setNewFormSelectedCategories(prev => [...prev, option]);
-                                  }
-                                  setCategorySearchQuery("");
-                                  setShowCategoryDropdown(false);
-                                }}
-                                className="flex w-full items-center rounded-sm px-2 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-left"
-                              >
-                                {option}
-                              </button>
-                            ))}
-                          {[...new Set(enquiryMasterData[0]?.["Category"] || [])]
-                            .filter(Boolean)
-                            .filter(option =>
-                              option.toLowerCase().includes(categorySearchQuery.toLowerCase())
-                            ).length === 0 && (
-                            <p className="text-xs text-gray-500 text-center py-2">No category found</p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  {newFormSelectedCategories.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {newFormSelectedCategories.map((cat) => (
-                        <div
-                          key={cat}
-                          className="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded flex items-center"
-                        >
-                          {cat}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setNewFormSelectedCategories(prev => prev.filter(c => c !== cat));
-                            }}
-                            className="ml-1 text-blue-600 hover:text-blue-800 font-bold"
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <MultiSelect
+                    options={[...new Set(enquiryMasterData[0]?.["Enquiry Type"] || [])].filter(Boolean)}
+                    value={newEnquiryData.enquiryType || []}
+                    onChange={(v) => setNewEnquiryData(prev => ({ ...prev, enquiryType: v }))}
+                    placeholder="Select Enquiry-Type"
+                  />
                 </div>
               </div>
 
@@ -1733,7 +1612,6 @@ export default function Dashboard() {
                     type="button"
                     onClick={() => {
                       setShowMachineDropdown(!showMachineDropdown);
-                      setShowCategoryDropdown(false);
                     }}
                     className="flex h-10 w-full items-center justify-between rounded-md border border-gray-200 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                   >

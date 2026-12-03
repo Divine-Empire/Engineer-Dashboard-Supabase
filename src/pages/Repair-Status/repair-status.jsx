@@ -8,13 +8,13 @@ import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase/client';
 import { useStageList, PAGE_SIZES } from '../../hooks/use-stage-list';
 import { scopeBy } from '../../lib/pagedView';
+import { enquiryTypeText } from '../../lib/enquiryType';
 
 // Pending / History come from flat SQL views (Database/01_repair_status_views.sql):
 // search, filters, engineer scope and counts all run in SQL, one page per request.
 const VIEWS = { pending: 'engg_v_repair_status_pending', history: 'engg_v_repair_status_history' };
 const FILTERS = [
   { key: 'serviceLocation', column: 'service_location', label: 'Location', allLabel: 'All Locations' },
-  { key: 'category', column: 'category', label: 'Category', allLabel: 'All Categories' },
 ];
 const COLUMNS = [
   { key: 'ticketId', label: 'Ticket ID' },
@@ -22,6 +22,7 @@ const COLUMNS = [
   { key: 'clientName', label: 'Client Name' },
   { key: 'companyName', label: 'Company Name' },
   { key: 'machineName', label: 'Machine Name' },
+  { key: 'enquiryType', label: 'Enquiry Type' },
   { key: 'mentionIssue', label: 'Mention Issue' },
   { key: 'serviceLocation', label: 'Service Location' },
   { key: 'repairStatus', label: 'Repair Status', tabs: ['history'] },
@@ -44,7 +45,7 @@ const mapRow = (r) => ({
   companyName: r.company_name || '',
   machineName: r.machine_name || '',
   mentionIssue: r.mention_issue || '',
-  category: r.category || '',
+  enquiryType: enquiryTypeText(r.enquiry_type),
   serviceLocation: r.service_location || '',
   repairStatus: r.repair_status || '',
   engineerName: r.engineer_name || '',

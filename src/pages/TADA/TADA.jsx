@@ -10,6 +10,7 @@ import { supabase } from "../../lib/supabase/client";
 import { fetchEquipmentOptions, fetchEquipmentConflicts, formatEquipments } from "../../lib/supabase/equipment";
 import EquipmentSelect from "./EquipmentSelect";
 import { sendTadaApprovalEmail } from "../../lib/notifications/email";
+import { enquiryTypeList, enquiryTypeText } from "../../lib/enquiryType";
 import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, filterControlClass } from "../../components/shared";
 import formatDisplayDate from "../../utils/formatDate";
 import { useAuthStore } from "../../store/authStore";
@@ -22,7 +23,6 @@ import { scopeBy } from "../../lib/pagedView";
 const VIEWS = { pending: "engg_v_tada_pending", history: "engg_v_tada_history" };
 const FILTERS = [
   { key: "serviceLocation", column: "service_location", label: "Location", allLabel: "All Locations" },
-  { key: "category", column: "category", label: "Category", allLabel: "All Categories" },
 ];
 const ORDER = {
   pending: [{ column: "created_at", ascending: false }],
@@ -42,7 +42,7 @@ const COLUMNS = [
   { key: "siteAddress", label: "Site Address", defaultVisible: false },
   { key: "gstNo", label: "GST No.", defaultVisible: false },
   { key: "machineName", label: "Machine Name", defaultVisible: true },
-  { key: "category", label: "Category", defaultVisible: false },
+  { key: "enquiryType", label: "Enquiry Type", defaultVisible: false },
   { key: "mentionIssue", label: "Mention Issue", defaultVisible: true },
   { key: "serviceLocation", label: "Service Location", defaultVisible: true },
   { key: "quotationNo", label: "Quotation No.", defaultVisible: true },
@@ -66,10 +66,11 @@ const DATE_KEYS = ["tadaPlanned", "tadaActual", "timeStemp", "dateOfVisit", "tra
 const WIDE_KEYS = ["mentionIssue", "gstAddress", "siteAddress", "purposeOfTravel", "destinationInput", "companyName", "equipmentsNeeded"];
 
 // Equipments are needed only for NABL / NON-NABL tickets (matches the SSS TADA form and DB trigger, migration 0071).
-const needsEquipmentsFor = (enquiryType) => {
-  const t = String(enquiryType || "").trim().toUpperCase();
-  return t === "NABL" || t === "NON-NABL" || t === "NON NABL";
-};
+const needsEquipmentsFor = (enquiryType) =>
+  enquiryTypeList(enquiryType).some((x) => {
+    const t = String(x).trim().toUpperCase();
+    return t === "NABL" || t === "NON-NABL" || t === "NON NABL";
+  });
 
 // Equipment id -> "ID - Name", filled once the equipment list has loaded (the table re-renders after).
 let equipmentLabelById = new Map();
@@ -95,7 +96,6 @@ const mapRow = (r) => ({
   siteAddress: r.site_address || "",
   gstNo: r.gst_no || "",
   machineName: r.machine_name || "",
-  category: r.category || "",
   mentionIssue: r.mention_issue || "",
   serviceLocation: r.service_location || "",
   engineerAssign: r.engineer_assign || "",
@@ -116,7 +116,7 @@ const mapRow = (r) => ({
   otpVerificationPlanned: r.otp_verification_planned || "",
   delayMinutes: r.delay_minutes,
   equipmentsNeeded: r.equipments_needed || [],
-  enquiryType: r.enquiry_type || "",
+  enquiryType: enquiryTypeList(r.enquiry_type),
   svEngineer: r.sv_engineer || "",
   vcEngineer: r.vc_engineer || "",
 });
@@ -125,6 +125,7 @@ const DATETIME_KEYS = ["tadaPlanned", "tadaActual"];
 function cellText(key, t) {
   if (DATETIME_KEYS.includes(key)) return t[key] ? new Date(t[key]).toLocaleString("en-IN") : "";
   if (DATE_KEYS.includes(key)) return t[key] ? formatDisplayDate(t[key]) : "";
+  if (key === "enquiryType") return enquiryTypeText(t.enquiryType);
   if (key === "quotationNo") return cleanQuotationNo(t.quotationNo);
   if (key === "equipmentsNeeded") return formatEquipments(t.equipmentsNeeded, equipmentLabelById);
   if (key === "otpVerificationPlanned") return t.otpVerificationPlanned ? new Date(t.otpVerificationPlanned).toLocaleString("en-IN") : "";
@@ -283,7 +284,7 @@ export default function TADA() {
       enquiryReceiverName: ticket.enquiryReceiverName || "",
       warrantyCheck: ticket.warrantyCheck || "",
       machineName: ticket.machineName || "",
-      enquiryType: ticket.enquiryType || "",
+      enquiryType: enquiryTypeList(ticket.enquiryType),
       engineerAssign: ticket.engineerAssign || "",
       siteName: ticket.siteAddress || ticket.siteName || "",
       status: ticket.status || "",

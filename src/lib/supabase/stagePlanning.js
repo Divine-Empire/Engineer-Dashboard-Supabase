@@ -13,6 +13,7 @@
  */
 
 import { supabase } from "./client";
+import { enquiryTypeList } from "../enquiryType";
 
 /** Duration_minutes for a tat_config row, or `fallbackMinutes` if that stage isn't configured yet. */
 export async function getStageTatMinutes(stageName, fallbackMinutes = 60) {
@@ -234,8 +235,10 @@ export const STAGE_PLANNING_RULES = {
   calibration: {
     tatStageName: "Calibration",
     shouldPlan: (ctx) => {
-      const type = String(ctx.ticket?.enquiryType || "").trim().toUpperCase();
-      return type === "NABL" || type === "NON-NABL" || type === "NON NABL";
+      return enquiryTypeList(ctx.ticket?.enquiryType).some((t) => {
+        const type = String(t).trim().toUpperCase();
+        return type === "NABL" || type === "NON-NABL" || type === "NON NABL";
+      });
     },
     baseTime: (ctx) => ctx.invoiceSubmittedAt,
   },
@@ -248,7 +251,7 @@ export const STAGE_PLANNING_RULES = {
   sparedispatch: {
     tatStageName: "Spare Dispatch",
     shouldPlan: (ctx) =>
-      ctx.ticket?.enquiryType === "SPARE" ||
+      enquiryTypeList(ctx.ticket?.enquiryType).some((t) => String(t).trim().toUpperCase() === "SPARE") ||
       String(ctx.ticket?.serviceLocation || "").trim().toLowerCase() === "warehouse",
     baseTime: (ctx) => ctx.invoiceSubmittedAt,
   },

@@ -57,3 +57,45 @@ export async function sendVideoCallOtpResendNotification({
     return { success: false, error: error.message || "Failed to send video-call OTP resend WhatsApp notification" };
   }
 }
+
+// Notifies the client + the newly-assigned Alternate Engineer over WhatsApp when a video call is
+// rescheduled. Same Edge Function as the Service Support app (sss-send-video-call-rescheduled-notifications);
+// the engineer's WhatsApp number is looked up server-side. Never throws: resolves
+// { success, error?, engineerNotified, engineerError? } so a WhatsApp failure never undoes the reschedule.
+export async function sendVideoCallRescheduledNotifications({
+  clientPhoneNumber,
+  clientName,
+  ticketId,
+  issue,
+  engineerName,
+  dateStr,
+  timeStr,
+  otp,
+}) {
+  try {
+    const { data, error } = await supabase.functions.invoke("sss-send-video-call-rescheduled-notifications", {
+      body: { clientPhoneNumber, clientName, ticketId, issue, engineerName, dateStr, timeStr, otp },
+    });
+
+    if (error) {
+      console.error("Video-call rescheduled WhatsApp notification failed:", error);
+      return { success: false, error: error.message || "Failed to send video-call rescheduled WhatsApp notifications" };
+    }
+    if (!data?.success) {
+      console.error("Video-call rescheduled WhatsApp notification (client leg) failed:", data?.client?.error);
+    }
+    if (!data?.engineer?.success) {
+      console.warn("Video-call rescheduled WhatsApp notification (engineer leg) failed:", data?.engineer?.error);
+    }
+
+    return {
+      success: !!data?.success,
+      error: data?.success ? undefined : data?.client?.error || "Failed to send WhatsApp notification to client",
+      engineerNotified: !!data?.engineer?.success,
+      engineerError: data?.engineer?.success ? undefined : data?.engineer?.error,
+    };
+  } catch (error) {
+    console.error("Video-call rescheduled WhatsApp notification failed:", error);
+    return { success: false, error: error.message || "Failed to send video-call rescheduled WhatsApp notifications" };
+  }
+}

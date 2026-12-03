@@ -7,17 +7,17 @@ import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase/client';
 import { fetchDropdownRows } from '../../lib/supabase/dropdown';
 import { fetchItemNames } from '../../lib/supabase/items';
-import { sendVideoCallOtpResendNotification } from '../../lib/notifications/whatsapp';
+import { sendVideoCallOtpResendNotification, sendVideoCallRescheduledNotifications } from '../../lib/notifications/whatsapp';
 import { useAuthStore } from '../../store/authStore';
 import { useStageList, PAGE_SIZES } from '../../hooks/use-stage-list';
 import { scopeBy } from '../../lib/pagedView';
+import { enquiryTypeText } from '../../lib/enquiryType';
 
 // Pending / History come from flat SQL views (Database/03_video_call_views.sql):
 // search, filters, engineer scope and counts run in SQL, one page per request.
 //   Pending = no attempt yet, or the latest attempt is 'rescheduled'; History = any other latest attempt.
 const VIEWS = { pending: 'engg_v_video_call_pending', history: 'engg_v_video_call_history' };
 const FILTERS = [
-  { key: 'category', column: 'category', label: 'Category', allLabel: 'All Categories' },
   { key: 'serviceLocation', column: 'service_location', label: 'Location', allLabel: 'All Locations' },
 ];
 const ORDER = {
@@ -52,7 +52,7 @@ const ALL_COLUMNS = [
   { key: 'gstAddress', label: 'GST Address', defaultVisible: false },
   { key: 'siteAddress', label: 'Site Address', defaultVisible: false },
   { key: 'gstNo', label: 'GST No.', defaultVisible: false },
-  { key: 'category', label: 'Category', defaultVisible: false },
+  { key: 'enquiryType', label: 'Enquiry Type', defaultVisible: false },
   { key: 'serviceLocation', label: 'Service Location', defaultVisible: false },
 ];
 
@@ -133,9 +133,7 @@ const mapRow = (r) => {
     ticketId: s(r.ticket_id),
     clientName: s(r.client_name),
     phoneNumber: s(r.phone_number),
-    category: s(r.category),
     callType: s(r.call_type),
-    requirementServiceCategory: s(r.category),
     videoCall: s(r.video_call),
     sourceOfEnquiry: s(r.source_of_enquiry),
     enquiryReceiverName: s(r.enquiry_receiver_name),
@@ -146,7 +144,7 @@ const mapRow = (r) => {
     sitePersonName: s(r.site_person_name),
     sitePersonNumber: s(r.site_person_number),
     machineName: s(r.machine_name),
-    enquiryType: s(r.enquiry_type),
+    enquiryType: enquiryTypeText(r.enquiry_type),
     siteName: s(r.site_address),
     companyName: s(r.company_name),
     gstAddress: s(r.gst_address),
@@ -174,6 +172,7 @@ const mapRow = (r) => {
 const DROPDOWN_CATEGORY_TO_KEY = {
   service_location: 'Service Location',
   engineer_assign_name: 'Engineer Assign Name',
+  reschedule_reason: 'Reschedule Reason',
 };
 
 // Paginated fetch — a plain unpaginated .select() silently truncates at Supabase's default
@@ -227,7 +226,7 @@ function renderCell(key, t) {
         </td>
       );
     case 'videoCallServicesSolve':
-      return <td key={key} className="px-3.5 py-2 text-xs align-middle"><StatusBadge tone={t.videoCallServicesSolve === 'yes' ? 'success' : 'danger'}>{t.videoCallServicesSolve === 'yes' ? 'Yes' : 'No'}</StatusBadge></td>;
+      return <td key={key} className="px-3.5 py-2 text-xs align-middle"><StatusBadge tone={t.videoCallServicesSolve === 'Solved' ? 'success' : t.videoCallServicesSolve === 'rescheduled' ? 'info' : 'danger'}>{t.videoCallServicesSolve === 'Solved' ? 'Solved' : t.videoCallServicesSolve === 'rescheduled' ? 'Rescheduled' : 'Not Solved'}</StatusBadge></td>;
     case 'otpVerifications': {
       const verified = t.otpVarificationStatus === 'Yes' || t.otpVarificationStatus === 'Verified';
       const skipped = t.otpVarificationStatus === 'Skipped';
@@ -341,7 +340,7 @@ export default function VideoCall() {
                     Solution
                   </button>
                 ) : (
-                  <StatusBadge tone={ticket.videoCallServicesSolve === 'yes' ? 'success' : 'danger'}>{ticket.videoCallServicesSolve === 'yes' ? 'Solved' : 'Not Solved'}</StatusBadge>
+                  <StatusBadge tone={ticket.videoCallServicesSolve === 'Solved' ? 'success' : ticket.videoCallServicesSolve === 'rescheduled' ? 'info' : 'danger'}>{ticket.videoCallServicesSolve === 'Solved' ? 'Solved' : ticket.videoCallServicesSolve === 'rescheduled' ? 'Rescheduled' : 'Not Solved'}</StatusBadge>
                 )}
               </td>
               {list.activeColumns.map((c) => renderCell(c.key, ticket))}
@@ -363,7 +362,7 @@ export default function VideoCall() {
                     Solution
                   </button>
                 ) : (
-                  <StatusBadge tone={ticket.videoCallServicesSolve === 'yes' ? 'success' : 'danger'}>{ticket.videoCallServicesSolve === 'yes' ? 'Solved' : 'Not Solved'}</StatusBadge>
+                  <StatusBadge tone={ticket.videoCallServicesSolve === 'Solved' ? 'success' : ticket.videoCallServicesSolve === 'rescheduled' ? 'info' : 'danger'}>{ticket.videoCallServicesSolve === 'Solved' ? 'Solved' : ticket.videoCallServicesSolve === 'rescheduled' ? 'Rescheduled' : 'Not Solved'}</StatusBadge>
                 )}
               </div>
               <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t pt-2">
@@ -421,6 +420,9 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
   const [serviceType, setServiceType] = useState('');
   const [otpVerification, setOtpVerification] = useState('');
   const [remarks, setRemarks] = useState('');
+  const [rescheduledDateTime, setRescheduledDateTime] = useState('');
+  const [alternateEngineer, setAlternateEngineer] = useState('');
+  const [rescheduleReason, setRescheduleReason] = useState('');
 
   // Spare item rows
   const [itemRows, setItemRows] = useState([{ item: "", qty: "" }]);
@@ -442,6 +444,9 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
       setServiceType(sale.serviceType || '');
       setOtpVerification('');
       setRemarks('');
+      setRescheduledDateTime('');
+      setAlternateEngineer('');
+      setRescheduleReason('');
       setItemRows([{ item: "", qty: "" }]);
       setAudioFile(null);
       setAudioUrl(sale.audioUrl || '');
@@ -615,17 +620,32 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
       return;
     }
 
-    if (videoCallServicesSolve === "no" && !serviceType) {
+    if (videoCallServicesSolve === "rescheduled") {
+      if (!rescheduledDateTime) {
+        toast.error("Please select Reschedule Date & Time");
+        return;
+      }
+      if (!alternateEngineer) {
+        toast.error("Please select Alternate Engineer");
+        return;
+      }
+      if (!rescheduleReason) {
+        toast.error("Please select Reschedule Reason");
+        return;
+      }
+    }
+
+    if (videoCallServicesSolve === "Not Solved" && !serviceType) {
       toast.error("Please Select Service Type");
       return;
     }
 
-    if (videoCallServicesSolve === "yes") {
+    if (videoCallServicesSolve === "Solved") {
       if (!otpVerification || otpVerification.toString().trim() !== sale.afterVideoCallGenerateOTP.toString().trim()) {
         toast.error("Wrong OTP, Please Enter Right OTP");
         return;
       }
-    } else if (videoCallServicesSolve === "no") {
+    } else if (videoCallServicesSolve === "Not Solved") {
       const validRows = itemRows.filter(row => row.item.trim() !== "" && row.qty.toString().trim() !== "");
       if (validRows.length === 0) {
         toast.error("Please add at least one item and quantity.");
@@ -650,15 +670,22 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
         ticket_id: sale.ticketId,
         ticket_uuid: sale.id,
         enquiry_solved: videoCallServicesSolve,
-        regeneration_status: videoCallServicesSolve === "yes" ? "Verified" : "Skipped",
+        regeneration_status:
+          videoCallServicesSolve === "Solved" ? "Verified" : videoCallServicesSolve === "rescheduled" ? "Rescheduled" : "Skipped",
         remarks: remarks || "",
       };
 
-      if (videoCallServicesSolve === "yes") {
+      if (videoCallServicesSolve === "Solved") {
         insertPayload.otp_generation = sale.otp || "";
       }
 
-      if (videoCallServicesSolve === "no") {
+      if (videoCallServicesSolve === "rescheduled") {
+        insertPayload.rescheduled_time = new Date(rescheduledDateTime).toISOString();
+        insertPayload.alternate_engineer = alternateEngineer;
+        insertPayload.reschedule_reason = rescheduleReason;
+      }
+
+      if (videoCallServicesSolve === "Not Solved") {
         insertPayload.item_qty = itemRows
           .filter((row) => row.item.trim() !== "")
           .map((row) => ({ item: row.item.trim(), qty: row.qty }));
@@ -680,6 +707,31 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
       if (error) throw error;
 
       toast.success("Submitted successfully");
+
+      // Fire-and-forget: notify the client + the Alternate Engineer over WhatsApp on a reschedule.
+      // A notification failure never blocks this submission, which has already succeeded.
+      if (videoCallServicesSolve === "rescheduled") {
+        const rd = new Date(rescheduledDateTime);
+        const p2 = (n) => String(n).padStart(2, "0");
+        const h = rd.getHours();
+        sendVideoCallRescheduledNotifications({
+          clientPhoneNumber: sale.phoneNumber,
+          clientName: sale.clientName,
+          ticketId: sale.ticketId,
+          issue: sale.mentionIssue,
+          engineerName: alternateEngineer,
+          dateStr: `${p2(rd.getDate())}/${p2(rd.getMonth() + 1)}/${rd.getFullYear()}`,
+          timeStr: `${p2(h % 12 || 12)}:${p2(rd.getMinutes())} ${h >= 12 ? "PM" : "AM"}`,
+          otp: sale.otp,
+        }).then(({ success, error: sendError, engineerNotified, engineerError }) => {
+          if (!success) {
+            toast.error(sendError || "Ticket was rescheduled, but the client could not be notified over WhatsApp.");
+          }
+          if (!engineerNotified) {
+            toast.error(engineerError || `No WhatsApp number on file for ${alternateEngineer}.`);
+          }
+        });
+      }
       onSave();
       onClose();
     } catch (error) {
@@ -695,6 +747,8 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
 
   const locations = masterData["Service Location"] || [];
   const itemNames = masterData["Item-Name"] || [];
+  const alternateEngineerOptions = (masterData["Engineer Assign Name"] || []).filter((n) => n !== sale.engineerAssign);
+  const rescheduleReasons = masterData["Reschedule Reason"] || [];
 
   return (
     <ModalWrapper isOpen={isOpen} onClose={onClose} title={`Solution for Ticket: ${sale.ticketId}`} maxWidth="max-w-2xl">
@@ -747,13 +801,57 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
                   className={inputCls}
                 >
                   <option value="">Select option</option>
-                  <option value="yes">Yes</option>
-                  <option value="no">No</option>
+                  <option value="Solved">Solved</option>
+                  <option value="Not Solved">Not Solved</option>
+                  <option value="rescheduled">Rescheduled</option>
                 </select>
               </div>
             </div>
 
-            {videoCallServicesSolve === "no" && (
+            {videoCallServicesSolve === "rescheduled" && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className={labelCls}>Reschedule Date & Time *</label>
+                  <input
+                    type="datetime-local"
+                    value={rescheduledDateTime}
+                    onChange={(e) => setRescheduledDateTime(e.target.value)}
+                    required
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>Alternate Engineer *</label>
+                  <select
+                    value={alternateEngineer}
+                    onChange={(e) => setAlternateEngineer(e.target.value)}
+                    required
+                    className={inputCls}
+                  >
+                    <option value="">Select Engineer</option>
+                    {alternateEngineerOptions.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={labelCls}>Reschedule Reason *</label>
+                  <select
+                    value={rescheduleReason}
+                    onChange={(e) => setRescheduleReason(e.target.value)}
+                    required
+                    className={inputCls}
+                  >
+                    <option value="">Select Reason</option>
+                    {rescheduleReasons.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            )}
+
+            {videoCallServicesSolve === "Not Solved" && (
               <div className="space-y-4">
                 <div>
                   <label className={labelCls}>Service Type *</label>
@@ -876,7 +974,7 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
               </div>
             )}
 
-            {videoCallServicesSolve === "yes" && (
+            {videoCallServicesSolve === "Solved" && (
               <div className="bg-slate-50 border border-slate-150 p-4 rounded-xl space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                   <div>
@@ -913,7 +1011,7 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
               </div>
             )}
 
-            {(videoCallServicesSolve === "yes" || videoCallServicesSolve === "no") && (
+            {(videoCallServicesSolve === "Solved" || videoCallServicesSolve === "Not Solved" || videoCallServicesSolve === "rescheduled") && (
               <div>
                 <label className={labelCls}>Remarks</label>
                 <textarea
