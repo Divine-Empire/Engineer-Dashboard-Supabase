@@ -13,7 +13,18 @@ import {
   ShieldCheck,
   FilePlus
 } from 'lucide-react';
-import { useAuthStore } from '../store/authStore';
+import { useAuthStore, canAccess } from '../store/authStore';
+
+const ALL_MENU_ITEMS = [
+  { path: '/dashboard', key: 'dashboard', icon: LayoutGrid, label: 'Dashboard' },
+  { path: '/service-installation', key: 'service-installation', icon: ClipboardCheck, label: 'Service Installation' },
+  { path: '/video-call', key: 'video-call', icon: Phone, label: 'Video Call' },
+  { path: '/repair-status', key: 'repair-status', icon: Wrench, label: 'Repair Status' },
+  { path: '/material-testing', key: 'material-testing', icon: Handshake, label: 'Material Testing' },
+  { path: '/create-indent', key: 'create-indent', icon: FilePlus, label: 'Create Indent' },
+  { path: '/tada', key: 'tada', icon: Car, label: 'TADA' },
+  { path: '/site-visit-otp-verification', key: 'site-visit-otp-verification', icon: ShieldCheck, label: 'OTP Verification' },
+];
 
 const Sidebar = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
@@ -24,34 +35,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     navigate('/login', { replace: true });
   };
 
-  const adminMenuItems = [
-    { path: '/dashboard', icon: LayoutGrid, label: 'Dashboard' },
-    { path: '/service-installation', icon: ClipboardCheck, label: 'Service Installation' },
-    { path: '/video-call', icon: Phone, label: 'Video Call' },
-    { path: '/repair-status', icon: Wrench, label: 'Repair Status' },
-    { path: '/material-testing', icon: Handshake, label: 'Material Testing' },
-    { path: '/create-indent', icon: FilePlus, label: 'Create Indent' },
-    { path: '/tada', icon: Car, label: 'TADA' },
-    { path: '/site-visit-otp-verification', icon: ShieldCheck, label: 'OTP Verification' },
-    // { path: '/tally',       icon: GitCompare,   label: 'Tally' },
-    // { path: '/campaigns',   icon: Megaphone,    label: 'Campaigns' },
-    // { path: '/settings',    icon: Settings,     label: 'Settings' },
-  ];
-
-  const employeeMenuItems = [
-    { path: '/dashboard', icon: LayoutGrid, label: 'Dashboard' },
-    { path: '/service-installation', icon: ClipboardCheck, label: 'Service Installation' },
-    { path: '/video-call', icon: Phone, label: 'Video Call' },
-    { path: '/repair-status', icon: Wrench, label: 'Repair Status' },
-    { path: '/material-testing', icon: Handshake, label: 'Material Testing' },
-    { path: '/create-indent', icon: FilePlus, label: 'Create Indent' },
-    { path: '/tada', icon: Car, label: 'TADA' },
-    { path: '/site-visit-otp-verification', icon: ShieldCheck, label: 'OTP Verification' },
-    // { path: '/tally',       icon: GitCompare,   label: 'Tally' },
-    // { path: '/campaigns',   icon: Megaphone,    label: 'Campaigns' },
-  ];
-
-  const menuItems = user?.role === 'ADMIN' ? adminMenuItems : employeeMenuItems;
+  const menuItems = ALL_MENU_ITEMS.filter((item) => canAccess(user, item.key));
 
   return (
     <>

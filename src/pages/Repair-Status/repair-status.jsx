@@ -6,8 +6,9 @@ import formatDate from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase/client';
+import { fetchEngineerNames } from '../../lib/supabase/engineers';
 import { useStageList, PAGE_SIZES } from '../../hooks/use-stage-list';
-import { scopeBy } from '../../lib/pagedView';
+import { scopeBy, scopeNames } from '../../lib/pagedView';
 import { enquiryTypeText } from '../../lib/enquiryType';
 
 // Pending / History come from flat SQL views (Database/01_repair_status_views.sql):
@@ -88,14 +89,14 @@ export default function RepairStatus() {
   // Engineers only see tickets assigned to them (name or id); admins see all.
   const isEngineer = user?.role === 'ENGINEER';
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(['assigned_engineer'], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(['assigned_engineer'], scopeNames(user)) : null),
+    [isEngineer, user]
   );
   const list = useStageList({
     key: 'repair-status',
     views: VIEWS,
     scope,
-    scopeKey: isEngineer ? `eng:${user?.id}` : 'all',
+    scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : 'all',
     filters: FILTERS,
     columns: COLUMNS,
     order: ORDER,
@@ -103,17 +104,7 @@ export default function RepairStatus() {
 
   const fetchDropdownData = async () => {
     try {
-      const { data, error } = await supabase
-        .from('sss_dropdown')
-        .select('value')
-        .eq('category', 'engineer_assign_name');
-
-      if (error) throw error;
-
-      const engineers = (data || [])
-        .map((row) => String(row.value || "").trim())
-        .filter(Boolean);
-      setEngineerList([...new Set(engineers)]);
+      setEngineerList(await fetchEngineerNames());
     } catch (error) {
       console.error("Error fetching engineer dropdown:", error);
     }

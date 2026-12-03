@@ -4,10 +4,12 @@ import Sidebar from '../components/Sidebar';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { useAuthStore } from '../store/authStore';
+import { useSessionRecheck } from '../hooks/useSessionRecheck';
 
 export default function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isAuthenticated } = useAuthStore();
+  useSessionRecheck();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;

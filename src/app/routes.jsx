@@ -2,6 +2,33 @@ import React, { lazy } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './layout';
 import Login from '../pages/auth/Login';
+import { useAuthStore, canAccess } from '../store/authStore';
+
+// Page keys in menu order (key = route path without the leading slash).
+const PAGE_ORDER = [
+  'dashboard',
+  'service-installation',
+  'video-call',
+  'repair-status',
+  'material-testing',
+  'create-indent',
+  'tada',
+  'site-visit-otp-verification',
+];
+
+// Route guard: a page outside user.pages redirects to the first allowed page, or
+// shows a notice when there is none. The target is always allowed, so no redirect loop.
+function RequirePage({ pageKey, children }) {
+  const user = useAuthStore((s) => s.user);
+  if (canAccess(user, pageKey)) return children;
+  const first = PAGE_ORDER.find((k) => canAccess(user, k));
+  if (first) return <Navigate to={'/' + first} replace />;
+  return (
+    <div className="flex flex-1 items-center justify-center text-sm text-slate-600">
+      You do not have access to this page.
+    </div>
+  );
+}
 
 // Each page is its own chunk, loaded on first visit (Layout wraps <Outlet /> in Suspense).
 const Dashboard = lazy(() => import('../pages/dashboard/Dashboard'));
@@ -21,14 +48,14 @@ export default function AppRoutes() {
 
         <Route path="/" element={<Layout />}>
           <Route index element={<Navigate to="/dashboard" replace />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="/video-call" element={<VideoCall />} />
-          <Route path="/material-testing" element={<MaterialTesting />} />
-          <Route path="/repair-status" element={<RepairStatus />} />
-          <Route path="/service-installation" element={<ServiceInstallation />} />
-          <Route path="/tada" element={<TADA />} />
-          <Route path="/site-visit-otp-verification" element={<SiteVisitOTPVerification />} />
-          <Route path="/create-indent" element={<CreateIndent />} />
+          <Route path="dashboard" element={<RequirePage pageKey="dashboard"><Dashboard /></RequirePage>} />
+          <Route path="/video-call" element={<RequirePage pageKey="video-call"><VideoCall /></RequirePage>} />
+          <Route path="/material-testing" element={<RequirePage pageKey="material-testing"><MaterialTesting /></RequirePage>} />
+          <Route path="/repair-status" element={<RequirePage pageKey="repair-status"><RepairStatus /></RequirePage>} />
+          <Route path="/service-installation" element={<RequirePage pageKey="service-installation"><ServiceInstallation /></RequirePage>} />
+          <Route path="/tada" element={<RequirePage pageKey="tada"><TADA /></RequirePage>} />
+          <Route path="/site-visit-otp-verification" element={<RequirePage pageKey="site-visit-otp-verification"><SiteVisitOTPVerification /></RequirePage>} />
+          <Route path="/create-indent" element={<RequirePage pageKey="create-indent"><CreateIndent /></RequirePage>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

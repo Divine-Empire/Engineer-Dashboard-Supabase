@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useAuthStore } from '../../store/authStore';
+import { useAuthStore, buildUser } from '../../store/authStore';
 import { supabase } from '../../lib/supabase/client';
 import logo from '../../Assets/divine-logo.svg';
 
@@ -19,10 +19,10 @@ const Login = () => {
     setSubmitting(true);
 
     try {
-      // Same public.sss_login(p_username, p_password) RPC the main
-      // Service-Support-Supabase app's src/store/authStore.js uses — shared
-      // login credentials across both apps (public.sss_login_users).
-      const { data, error } = await supabase.rpc('sss_login', {
+      // Unified public.login table via the app_login RPC (null = wrong
+      // credentials or no EDS access).
+      const { data, error } = await supabase.rpc('app_login', {
+        p_system: 'eds',
         p_username: id.trim(),
         p_password: password,
       });
@@ -37,28 +37,13 @@ const Login = () => {
         return;
       }
 
-      const role = String(matchedUser.role || '').trim().toLowerCase();
-
-      // Validate role: engineers and admins are allowed; 'user' role is not.
-      if (role === 'user') {
-        toast.error('Access denied: User role is not authorized');
-        setSubmitting(false);
-        return;
-      }
-
-      // Map role to uppercase standard for the app ('ADMIN' / 'ENGINEER')
-      const finalUser = {
-        id: matchedUser.username,
-        name: matchedUser.full_name,
-        role: role === 'admin' ? 'ADMIN' : 'ENGINEER',
-      };
+      const finalUser = buildUser(matchedUser);
 
       toast.success('Login successful!');
       login(finalUser);
 
-      // Set compatibility keys in localstorage
+      // Compatibility key
       localStorage.setItem("currentUsername", finalUser.name);
-      localStorage.setItem("o2d-auth-storage", JSON.stringify({ state: { user: { role: finalUser.role.toLowerCase() } } }));
 
       navigate("/", { replace: true });
     } catch (err) {

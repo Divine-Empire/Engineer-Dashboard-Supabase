@@ -11,13 +11,14 @@ import {
 import MetricCard from '../../components/MetricCard';
 import { DataTable, StatusBadge, FilterSearch } from '../../components/shared';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
-import { fetchViewPage, countView, scopeBy } from '../../lib/pagedView';
+import { fetchViewPage, countView, scopeBy, scopeNames } from '../../lib/pagedView';
 import { fetchAllRows } from '../../utils/fetchAllRows';
 import { useDebounced } from '../../hooks/use-stage-list';
 import VisitCalendarModal from './VisitCalendarModal';
 import { useAuthStore } from '../../store/authStore';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 import { supabase } from '../../lib/supabase/client';
+import { fetchEngineerNames } from '../../lib/supabase/engineers';
 import { computeStagePlanned } from '../../lib/supabase/stagePlanning';
 import { MultiSelect } from '../../components/ui/multi-select';
 import { enquiryTypeText } from '../../lib/enquiryType';
@@ -180,11 +181,7 @@ const mapQcRow = (r) => ({
   status: r.status,
 });
 
-async function loadEngineerNames() {
-  const { data, error } = await supabase.from('sss_dropdown').select('value').eq('category', 'engineer_assign_name');
-  if (error) throw error;
-  return [...new Set((data || []).map((r) => String(r.value || '').trim()).filter(Boolean))];
-}
+const loadEngineerNames = fetchEngineerNames; // engineer master (sss_engineer_contacts)
 
 // Calendar events overlapping [start, end] (YYYY-MM-DD) from engg_v_calendar_events (Database/06).
 async function fetchCalendarEvents({ start, end }, scope) {
@@ -229,10 +226,10 @@ export default function Dashboard() {
 
   const isEngineer = user?.role === 'ENGINEER';
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(['engineer_assign'], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(['engineer_assign'], scopeNames(user)) : null),
+    [isEngineer, user]
   );
-  const scopeKey = isEngineer ? `eng:${user?.id}` : 'all';
+  const scopeKey = isEngineer ? `eng:${scopeNames(user).join('|')}` : 'all';
   const debouncedVcSearch = useDebounced(vcSearchTerm, 350);
 
   const vcPendingQ = useQuery({ queryKey: ['dash', 'vc-count', 'pending', scopeKey], queryFn: () => countView(VC_VIEWS.pending, { scope }) });
@@ -655,7 +652,6 @@ export default function Dashboard() {
     machine_name: "Machine Name",
     service_location: "Service Location",
     source_of_enquiry: "Source of enquiry",
-    engineer_assign_name: "Engineer Assign Name",
   };
 
   const fetchMasterSheet = async () => {
@@ -689,6 +685,9 @@ export default function Dashboard() {
           structuredData[key].push(stringValue);
         }
       });
+
+      // Engineer names come from the engineer master, not sss_dropdown.
+      structuredData["Engineer Assign Name"] = await fetchEngineerNames();
 
       if (structuredData["Call type"].length === 0) {
         structuredData["Call type"] = ["Incoming", "Outgoing"];

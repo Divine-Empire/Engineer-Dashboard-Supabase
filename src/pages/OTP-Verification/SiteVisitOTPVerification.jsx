@@ -19,7 +19,7 @@ import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, Statu
 import formatDisplayDate from "../../utils/formatDate";
 import { useAuthStore } from "../../store/authStore";
 import { useStageList, PAGE_SIZES } from "../../hooks/use-stage-list";
-import { scopeBy } from "../../lib/pagedView";
+import { scopeBy, scopeNames } from "../../lib/pagedView";
 
 // Pending / History come from flat SQL views (Database/05_otp_verification_views.sql):
 // search, filters, engineer scope and counts run in SQL, one page per request.
@@ -152,8 +152,8 @@ export default function SiteVisitOTPVerification() {
   const isEngineer = user?.role === "ENGINEER";
   const isAdmin = user?.role === "ADMIN";
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(["engineer_assign"], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(["engineer_assign"], scopeNames(user)) : null),
+    [isEngineer, user]
   );
   const filters = useMemo(
     () => (isAdmin ? [{ key: "engineer", column: "engineer_assign", label: "Engineer", allLabel: "All Engineers" }] : []),
@@ -163,7 +163,7 @@ export default function SiteVisitOTPVerification() {
     key: "otp-verification",
     views: VIEWS,
     scope,
-    scopeKey: isEngineer ? `eng:${user?.id}` : "all",
+    scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : "all",
     filters,
     columns: ALL_COLUMNS,
     order: ORDER,

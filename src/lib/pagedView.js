@@ -25,6 +25,15 @@ export function scopeBy(columns, values) {
 }
 
 /**
+ * Names an engineer may see tickets for: own name + login id + the full names of
+ * engineers they were given alternate access to (deduped, falsy removed).
+ */
+export function scopeNames(user) {
+  const alt = Array.isArray(user?.alternate) ? user.alternate.map((a) => a?.full_name) : [];
+  return [...new Set([user?.name, user?.id, ...alt].filter(Boolean))];
+}
+
+/**
  * One page of `view`.
  *  filters:  { column: value }  equality filters; '' / 'all' = none
  *  scope:    modifier from scopeBy(), applied to every query

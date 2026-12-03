@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase/client';
 import { useStageList, PAGE_SIZES } from '../../hooks/use-stage-list';
-import { scopeBy } from '../../lib/pagedView';
+import { scopeBy, scopeNames } from '../../lib/pagedView';
 
 // Pending / History come from flat SQL views (Database/02_service_installation_views.sql):
 // search, engineer scope and counts run in SQL, one page per request.
@@ -77,14 +77,14 @@ export default function ServiceInstallation() {
 
   const isEngineer = user?.role === 'ENGINEER';
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(['engineer_name'], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(['engineer_name'], scopeNames(user)) : null),
+    [isEngineer, user]
   );
   const list = useStageList({
     key: 'service-installation',
     views: VIEWS,
     scope,
-    scopeKey: isEngineer ? `eng:${user?.id}` : 'all',
+    scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : 'all',
     columns: COLUMNS,
     order: ORDER,
   });

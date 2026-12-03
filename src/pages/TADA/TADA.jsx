@@ -15,7 +15,7 @@ import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, filte
 import formatDisplayDate from "../../utils/formatDate";
 import { useAuthStore } from "../../store/authStore";
 import { useStageList, PAGE_SIZES } from "../../hooks/use-stage-list";
-import { scopeBy } from "../../lib/pagedView";
+import { scopeBy, scopeNames } from "../../lib/pagedView";
 
 // Pending / History come from flat SQL views (Database/04_tada_views.sql):
 // search, filters, engineer scope and counts run in SQL, one page per request.
@@ -246,14 +246,14 @@ export default function TADA() {
   const isEngineer = user?.role === "ENGINEER";
   const role = user?.role === "ADMIN" ? "admin" : "engineer";
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(["engineer_assign"], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(["engineer_assign"], scopeNames(user)) : null),
+    [isEngineer, user]
   );
   const list = useStageList({
     key: "tada",
     views: VIEWS,
     scope,
-    scopeKey: isEngineer ? `eng:${user?.id}` : "all",
+    scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : "all",
     filters: FILTERS,
     columns: COLUMNS,
     order: ORDER,

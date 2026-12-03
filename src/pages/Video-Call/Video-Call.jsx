@@ -6,11 +6,12 @@ import formatDate from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase/client';
 import { fetchDropdownRows } from '../../lib/supabase/dropdown';
+import { fetchEngineerNames } from '../../lib/supabase/engineers';
 import { fetchItemNames } from '../../lib/supabase/items';
 import { sendVideoCallOtpResendNotification, sendVideoCallRescheduledNotifications } from '../../lib/notifications/whatsapp';
 import { useAuthStore } from '../../store/authStore';
 import { useStageList, PAGE_SIZES } from '../../hooks/use-stage-list';
-import { scopeBy } from '../../lib/pagedView';
+import { scopeBy, scopeNames } from '../../lib/pagedView';
 import { enquiryTypeText } from '../../lib/enquiryType';
 
 // Pending / History come from flat SQL views (Database/03_video_call_views.sql):
@@ -171,7 +172,6 @@ const mapRow = (r) => {
 
 const DROPDOWN_CATEGORY_TO_KEY = {
   service_location: 'Service Location',
-  engineer_assign_name: 'Engineer Assign Name',
   reschedule_reason: 'Reschedule Reason',
 };
 
@@ -179,11 +179,12 @@ const DROPDOWN_CATEGORY_TO_KEY = {
 // 1000-row cap, which item_name alone blows past on its own (~1400 rows), dropping other
 // categories' values.
 async function loadMasterData() {
-  const [data, itemNames] = await Promise.all([
+  const [data, itemNames, engineerNames] = await Promise.all([
     fetchDropdownRows(Object.keys(DROPDOWN_CATEGORY_TO_KEY)),
     fetchItemNames(), // item catalog = lto_items (the 'item_name' dropdown category is retired)
+    fetchEngineerNames(), // engineer master (sss_engineer_contacts)
   ]);
-  const structuredData = { 'Item-Name': itemNames };
+  const structuredData = { 'Item-Name': itemNames, 'Engineer Assign Name': engineerNames };
   (data || []).forEach(({ category, value }) => {
     const key = DROPDOWN_CATEGORY_TO_KEY[category];
     if (!key) return;
@@ -248,15 +249,15 @@ export default function VideoCall() {
   const isEngineer = user?.role === 'ENGINEER';
   const isAdmin = user?.role === 'ADMIN';
   const scope = useMemo(
-    () => (isEngineer ? scopeBy(['engineer_assign'], [user?.name, user?.id]) : null),
-    [isEngineer, user?.name, user?.id]
+    () => (isEngineer ? scopeBy(['engineer_assign'], scopeNames(user)) : null),
+    [isEngineer, user]
   );
   const columns = useMemo(() => ALL_COLUMNS.filter((c) => !c.adminOnly || isAdmin), [isAdmin]);
   const list = useStageList({
     key: 'video-call',
     views: VIEWS,
     scope,
-    scopeKey: isEngineer ? `eng:${user?.id}` : 'all',
+    scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : 'all',
     filters: FILTERS,
     columns,
     order: ORDER,
@@ -402,16 +403,9 @@ export default function VideoCall() {
 
 // Subcomponent: Solution Modal
 function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
-  const roleStorage = localStorage.getItem("o2d-auth-storage");
-  let role = "admin";
-  if (roleStorage) {
-    try {
-      const parsedData = JSON.parse(roleStorage);
-      role = parsedData.state.user.role;
-    } catch (e) {
-      console.error(e);
-    }
-  }
+  // Role comes from the auth store; unknown -> least privilege (engineer).
+  const authUser = useAuthStore((s) => s.user);
+  const role = authUser?.role === 'ADMIN' ? 'admin' : 'engineer';
   const [isCancelled, setIsCancelled] = useState(false);
   const [cancelRemarks, setCancelRemarks] = useState('');
 
