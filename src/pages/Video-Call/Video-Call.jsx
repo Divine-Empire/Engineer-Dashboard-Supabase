@@ -741,7 +741,7 @@ function SolutionModal({ isOpen, onClose, sale, onSave, masterData }) {
 
   const locations = masterData["Service Location"] || [];
   const itemNames = masterData["Item-Name"] || [];
-  const alternateEngineerOptions = (masterData["Engineer Assign Name"] || []).filter((n) => n !== sale.engineerAssign);
+  const alternateEngineerOptions = (masterData["Engineer Assign Name"] || []);
   const rescheduleReasons = masterData["Reschedule Reason"] || [];
 
   return (
