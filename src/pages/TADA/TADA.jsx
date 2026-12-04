@@ -3,6 +3,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Modal } from "../../components/ui/modal";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import toast from "react-hot-toast";
 import { Car, Loader2Icon, RefreshCw } from "lucide-react";
 import { Textarea } from "../../components/ui/textarea";
@@ -24,9 +25,13 @@ const VIEWS = { pending: "engg_v_tada_pending", history: "engg_v_tada_history" }
 const FILTERS = [
   { key: "serviceLocation", column: "service_location", label: "Location", allLabel: "All Locations" },
 ];
+// "Equipments Updation" is admin-only (view engg_v_tada_equipments: saved TADAs of NABL / NON-NABL tickets with blank Equipments Needed).
+const ADMIN_VIEWS = { pending: VIEWS.pending, equipments: "engg_v_tada_equipments", history: VIEWS.history };
+const TAB_LABELS = { pending: "Pending", history: "History", equipments: "Equipments Updation" };
 const ORDER = {
   pending: [{ column: "created_at", ascending: false }],
   history: [{ column: "created_at", ascending: false }],
+  equipments: [{ column: "created_at", ascending: false }],
 };
 const COLUMNS = [
   { key: "tadaPlanned", label: "Planned", defaultVisible: true },
@@ -50,12 +55,12 @@ const COLUMNS = [
   { key: "svEngineer", label: "Site Visit Engineer", defaultVisible: true },
   { key: "vcEngineer", label: "Video Call Engineer", defaultVisible: true },
   { key: "dateOfVisit", label: "Date of Visit", defaultVisible: true, tabs: ["pending"] },
-  { key: "transportation", label: "Transportation", defaultVisible: true, tabs: ["pending"] },
-  { key: "travelDate", label: "Travel Date", defaultVisible: true, tabs: ["history"] },
-  { key: "returnDate", label: "Return Date", defaultVisible: true, tabs: ["history"] },
+  { key: "transportation", label: "Transportation", defaultVisible: true, tabs: ["history", "equipments"] },
+  { key: "travelDate", label: "Travel Date", defaultVisible: true, tabs: ["history", "equipments"] },
+  { key: "returnDate", label: "Return Date", defaultVisible: true, tabs: ["history", "equipments"] },
   { key: "destinationInput", label: "Destination", defaultVisible: true, tabs: ["history"] },
   { key: "purposeOfTravel", label: "Purpose", defaultVisible: true, tabs: ["history"] },
-  { key: "equipmentsNeeded", label: "Equipments Needed", defaultVisible: true, tabs: ["history"] },
+  { key: "equipmentsNeeded", label: "Equipments Needed", defaultVisible: true, tabs: ["history", "equipments"] },
   { key: "amount", label: "Amount", defaultVisible: true, tabs: ["history"] },
   { key: "otpVerificationPlanned", label: "OTP Verification Planned", defaultVisible: true, tabs: ["history"] },
   { key: "tadaActual", label: "Actual", defaultVisible: true, tabs: ["history"] },
@@ -64,13 +69,6 @@ const COLUMNS = [
 ];
 const DATE_KEYS = ["tadaPlanned", "tadaActual", "timeStemp", "dateOfVisit", "travelDate", "returnDate"];
 const WIDE_KEYS = ["mentionIssue", "gstAddress", "siteAddress", "purposeOfTravel", "destinationInput", "companyName", "equipmentsNeeded"];
-
-// Equipments are needed only for NABL / NON-NABL tickets (matches the SSS TADA form and DB trigger, migration 0071).
-const needsEquipmentsFor = (enquiryType) =>
-  enquiryTypeList(enquiryType).some((x) => {
-    const t = String(x).trim().toUpperCase();
-    return t === "NABL" || t === "NON-NABL" || t === "NON NABL";
-  });
 
 // Equipment id -> "ID - Name", filled once the equipment list has loaded (the table re-renders after).
 let equipmentLabelById = new Map();
@@ -207,6 +205,9 @@ const formatInputDate = (dateStr) => {
   return "";
 };
 
+const TRANSPORT_OPTIONS = ["By Bus", "By Train", "By Air", "By Personal Vehicle"];
+const PERSONAL_VEHICLE = "By Personal Vehicle";
+
 export default function TADA() {
   const [showTADAModal, setShowTADAModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -226,21 +227,56 @@ export default function TADA() {
       .catch((e) => console.error("Error loading equipment list:", e));
   }, []);
 
+  // Equipments Updation (admin): which ticket is being edited, and the ids chosen so far.
+  const [equipTicket, setEquipTicket] = useState(null);
+  const [equipIds, setEquipIds] = useState([]);
+  const [equipSaving, setEquipSaving] = useState(false);
+
   // Warn (never block) when another ticket already holds a chosen item in this travel window.
   useEffect(() => {
-    const ids = formData.equipmentsNeeded || [];
-    if (!showTADAModal || !needsEquipmentsFor(selectedTicket?.enquiryType) || ids.length === 0 || !formData.travelDate) {
+    if (!equipTicket || equipIds.length === 0 || !equipTicket.travelDate) {
       setEquipmentConflicts([]);
       return;
     }
     let cancelled = false;
-    fetchEquipmentConflicts(ids, formData.travelDate, formData.returnDate, selectedTicket?.id)
+    fetchEquipmentConflicts(equipIds, equipTicket.travelDate, equipTicket.returnDate, equipTicket.id)
       .then((c) => !cancelled && setEquipmentConflicts(c))
       .catch((e) => console.error("Error checking equipment reservations:", e));
     return () => {
       cancelled = true;
     };
-  }, [showTADAModal, formData.equipmentsNeeded, formData.travelDate, formData.returnDate, selectedTicket?.id, selectedTicket?.enquiryType]);
+  }, [equipTicket, equipIds]);
+
+  const openEquipments = (ticket) => {
+    setEquipIds(ticket.equipmentsNeeded || []);
+    setEquipTicket(ticket);
+  };
+
+  const handleEquipmentsSubmit = async (e) => {
+    e.preventDefault();
+    if (equipIds.length === 0) {
+      toast.error("Please select at least one Equipment");
+      return;
+    }
+    setEquipSaving(true);
+    try {
+      const { data, error } = await supabase
+        .from("sss_tada")
+        .update({ equipments_needed: equipIds })
+        .eq("ticket_uuid", equipTicket.id)
+        .select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("This ticket's TADA record was not found");
+      toast.success("Equipments updated");
+      setEquipTicket(null);
+      list.reload();
+    } catch (error) {
+      console.error("Error updating equipments:", error);
+      toast.error(error.message || "Failed to update equipments");
+    } finally {
+      setEquipSaving(false);
+    }
+  };
 
   // Engineers only see tickets assigned to them; admins see everything and may cancel a ticket.
   const isEngineer = user?.role === "ENGINEER";
@@ -251,7 +287,8 @@ export default function TADA() {
   );
   const list = useStageList({
     key: "tada",
-    views: VIEWS,
+    views: role === "admin" ? ADMIN_VIEWS : VIEWS,
+    tabLabels: TAB_LABELS,
     scope,
     scopeKey: isEngineer ? `eng:${scopeNames(user).join('|')}` : "all",
     filters: FILTERS,
@@ -289,7 +326,7 @@ export default function TADA() {
       siteName: ticket.siteAddress || ticket.siteName || "",
       status: ticket.status || "",
       dateOfVisit: ticket.dateOfVisit || "",
-      transportation: ticket.transportation || "",
+      transportation: "",
       travelDate: formatInputDate(ticket.dateOfVisit),
       returnDate: "",
       destination: "",
@@ -297,7 +334,6 @@ export default function TADA() {
       amount: "",
       expectedCompletionDate: "",
       expectedCompletionTime: "",
-      equipmentsNeeded: [],
       // Accounts/approval-email fields — see handleSubmit below.
       previousAdvanceDate: "",
       previousAdvanceSettlementDate: "",
@@ -311,11 +347,39 @@ export default function TADA() {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
+  const isPV = formData.transportation === PERSONAL_VEHICLE;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (needsEquipmentsFor(selectedTicket?.enquiryType) && !formData.equipmentsNeeded?.length) {
-      toast.error("Please select at least one Equipment");
+    if (!formData.transportation) {
+      toast.error("Please select Transportation");
+      return;
+    }
+
+    // Personal vehicle: no advance or approval. The ticket goes straight to Site Visit OTP.
+    if (isPV) {
+      setIsSubmitting(true);
+      try {
+        const { error } = await supabase.from("sss_tada").insert({
+          ticket_id: selectedTicket.ticketId,
+          ticket_uuid: selectedTicket.id,
+          transportation: formData.transportation,
+          travel_date: formData.travelDate || null,
+          expected_completion_date: formData.expectedCompletionDate || null,
+          expected_completion_time: formData.expectedCompletionTime || null,
+          otp_verification_planned: new Date().toISOString(),
+        });
+        if (error) throw error;
+        toast.success("Saved — no TADA approval needed for a personal vehicle.");
+        setShowTADAModal(false);
+        list.reload();
+      } catch (error) {
+        console.error("Error submitting ticket:", error);
+        toast.error(error.message || "Failed to save ticket details");
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -364,6 +428,7 @@ export default function TADA() {
       const { error } = await supabase.from("sss_tada").insert({
         ticket_id: selectedTicket.ticketId,
         ticket_uuid: selectedTicket.id,
+        transportation: formData.transportation,
         travel_date: formData.travelDate || null,
         return_date: formData.returnDate || null,
         destination: formData.destination || null,
@@ -371,7 +436,6 @@ export default function TADA() {
         amount: formData.amount || null,
         expected_completion_date: formData.expectedCompletionDate || null,
         expected_completion_time: formData.expectedCompletionTime || null,
-        equipments_needed: needsEquipmentsFor(selectedTicket?.enquiryType) ? formData.equipmentsNeeded : null,
         previous_advance_date: formData.previousAdvanceDate || null,
         previous_advance_settlement_date: formData.previousAdvanceSettlementDate || null,
         previous_advance_balance: formData.previousAdvanceBalance || null,
@@ -497,8 +561,9 @@ export default function TADA() {
   };
 
   const isPending = list.tab === "pending";
+  const isEquip = list.tab === "equipments";
   const rows = useMemo(() => list.rows.map(mapRow), [list.rows]);
-  const headers = [...(isPending ? [{ label: "Action", className: "w-24" }] : []), ...list.activeColumns.map((c) => c.label)];
+  const headers = [...(isPending || isEquip ? [{ label: "Action", className: "w-24" }] : []), ...list.activeColumns.map((c) => c.label)];
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -540,13 +605,13 @@ export default function TADA() {
 
       <div className="min-h-0 flex-1">
         <DataTable
-          ariaLabel={isPending ? "Pending TADA" : "TADA history"}
+          ariaLabel={isPending ? "Pending TADA" : isEquip ? "Equipments Updation" : "TADA history"}
           headers={headers}
           data={rows}
           loading={list.loading}
           error={list.error}
           onRetry={list.reload}
-          emptyTitle={list.chips.length ? "No tickets match these filters" : isPending ? "No pending TADA" : "No TADA history yet"}
+          emptyTitle={list.chips.length ? "No tickets match these filters" : isPending ? "No pending TADA" : isEquip ? "No tickets need equipments" : "No TADA history yet"}
           currentPage={list.page}
           totalPages={list.totalPages}
           itemsPerPage={list.pageSize}
@@ -557,6 +622,18 @@ export default function TADA() {
           minWidth="min-w-[900px]"
           renderRow={(ticket) => (
             <tr key={ticket.id}>
+              {isEquip && (
+                <td className="px-3.5 py-2 align-middle">
+                  <button
+                    type="button"
+                    onClick={() => openEquipments(ticket)}
+                    data-testid={`button-equipments-${ticket.ticketId}`}
+                    className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                  >
+                    Process
+                  </button>
+                </td>
+              )}
               {isPending && (
                 <td className="px-3.5 py-2 align-middle">
                   <div className="flex items-center gap-2 whitespace-nowrap">
@@ -591,6 +668,15 @@ export default function TADA() {
                   <span className="rounded bg-secondary px-1.5 py-0.5 font-mono font-semibold">{ticket.ticketId}</span>
                   <p className="mt-1 text-muted-foreground">{formatDisplayDate(ticket.tadaPlanned)}</p>
                 </div>
+                {isEquip && (
+                  <button
+                    type="button"
+                    onClick={() => openEquipments(ticket)}
+                    className="inline-flex h-8 items-center rounded-md bg-primary px-3 font-semibold text-primary-foreground"
+                  >
+                    Process
+                  </button>
+                )}
                 {isPending && (
                   <button
                     type="button"
@@ -631,6 +717,34 @@ export default function TADA() {
           )}
         />
       </div>
+
+      {/* Equipments Updation Modal (admin) */}
+      <Modal isOpen={!!equipTicket} onClose={() => setEquipTicket(null)} title="Equipments Updation" size="2xl">
+        <form onSubmit={handleEquipmentsSubmit} className="space-y-4 p-1">
+          <p className="text-sm text-gray-600">
+            Ticket <span className="font-semibold">{equipTicket?.ticketId}</span>
+            {equipTicket?.clientName ? <> — {equipTicket.clientName}</> : null}
+          </p>
+          <div className="space-y-1">
+            <Label className="text-gray-600 font-medium">Equipments Needed *</Label>
+            <EquipmentSelect
+              options={equipmentOptions}
+              value={equipIds}
+              onChange={setEquipIds}
+              conflicts={equipmentConflicts}
+            />
+          </div>
+          <div className="flex justify-end gap-3 border-t border-gray-200 pt-4">
+            <Button type="button" variant="outline" onClick={() => setEquipTicket(null)} disabled={equipSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={equipSaving} data-testid="button-save-equipments">
+              {equipSaving && <Loader2Icon className="animate-spin mr-2" />}
+              Save
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
       {/* Reschedule Modal */}
       <Modal
@@ -763,6 +877,24 @@ export default function TADA() {
 
                   {/* Editable fields */}
                   <div className="space-y-1">
+                    <Label className="text-gray-600 font-medium">Transportation *</Label>
+                    <Select
+                      value={formData.transportation || undefined}
+                      onValueChange={(value) => handleInputChange("transportation", value)}
+                    >
+                      <SelectTrigger data-testid="select-transportation">
+                        <SelectValue placeholder="Select transportation" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TRANSPORT_OPTIONS.map((item) => (
+                          <SelectItem key={item} value={item}>{item}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {isPV && <p className="text-xs text-gray-500">Personal vehicle: no advance or approval needed.</p>}
+                  </div>
+
+                  <div className="space-y-1">
                     <Label className="text-gray-600 font-medium">
                       Travel Date *
                     </Label>
@@ -776,6 +908,8 @@ export default function TADA() {
                     />
                   </div>
 
+                  {!isPV && (
+                  <>
                   <div className="space-y-1">
                     <Label className="text-gray-600 font-medium">
                       Return Date *
@@ -824,6 +958,9 @@ export default function TADA() {
                     />
                   </div>
 
+                  </>
+                  )}
+
                   <div className="space-y-1">
                     <Label className="text-gray-600 font-medium">
                       Expected Completion Date *
@@ -856,20 +993,8 @@ export default function TADA() {
                     />
                   </div>
 
-                  {needsEquipmentsFor(selectedTicket?.enquiryType) && (
-                  <div className="md:col-span-2 space-y-1">
-                    <Label className="text-gray-600 font-medium">
-                      Equipments Needed *
-                    </Label>
-                    <EquipmentSelect
-                      options={equipmentOptions}
-                      value={formData.equipmentsNeeded || []}
-                      onChange={(ids) => handleInputChange("equipmentsNeeded", ids)}
-                      conflicts={equipmentConflicts}
-                    />
-                  </div>
-                  )}
-
+                  {!isPV && (
+                  <>
                   <div className="md:col-span-2 space-y-1">
                     <Label className="text-gray-600 font-medium">
                       Amount *
@@ -954,6 +1079,9 @@ export default function TADA() {
                       className="border-gray-300 rounded-lg py-2 px-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     />
                   </div>
+
+                  </>
+                  )}
 
                   <div className="md:col-span-2 flex justify-end space-x-4 pt-6 border-t border-gray-200">
                     <Button

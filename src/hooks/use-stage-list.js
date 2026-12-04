@@ -53,6 +53,7 @@ export function useStageList({
   order,
   defaultPageSize = 20,
   initialTab = 'pending',
+  tabLabels = { pending: 'Pending', history: 'History' },
 }) {
   const queryClient = useQueryClient();
   const [tab, setTabState] = useState(initialTab);
@@ -87,8 +88,9 @@ export function useStageList({
     placeholderData: keepPreviousData,
   });
 
-  const [pendingCount, historyCount] = useQueries({
-    queries: ['pending', 'history'].map((t) => ({
+  const tabIds = Object.keys(views);
+  const countQueries = useQueries({
+    queries: tabIds.map((t) => ({
       queryKey: ['count', key, t, scopeKey],
       queryFn: () => countView(views[t], { scope }),
     })),
@@ -147,10 +149,7 @@ export function useStageList({
       .map((f) => ({ key: f.key, label: `${f.label}: ${filterValues[f.key]}`, onRemove: () => setFilter(f.key, 'all') })),
   ];
 
-  const tabs = [
-    { id: 'pending', label: 'Pending', count: pendingCount.data },
-    { id: 'history', label: 'History', count: historyCount.data },
-  ];
+  const tabs = tabIds.map((id, i) => ({ id, label: tabLabels[id] ?? id, count: countQueries[i].data }));
 
   // After a submit: refresh the page, both counts and the filter options.
   const reload = useCallback(
