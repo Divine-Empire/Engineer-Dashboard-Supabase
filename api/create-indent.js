@@ -61,7 +61,8 @@ async function fetchAll(build) {
 async function listDropdowns(admin, lto) {
   const [dropdownRows, itemRows] = await Promise.all([
     admin.from('pfms_dropdown').select('category, value').in('category', ['Wharehouse', 'UOM']),
-    fetchAll(() => lto.from('lto_items').select('item_name, item_code, item_category').order('item_name')),
+    // Category belongs to the item's common item (lto_item_commons, shared by its Basic / Lite / UT items).
+    fetchAll(() => lto.from('lto_items').select('item_name, item_code, lto_item_commons(item_category)').order('item_name')),
   ]);
   if (dropdownRows.error) throw dropdownRows.error;
 
@@ -73,7 +74,7 @@ async function listDropdowns(admin, lto) {
     .map((r) => ({
       itemName: (r.item_name || '').trim(),
       itemCode: (r.item_code || '').trim(),
-      category: (r.item_category || '').trim(),
+      category: (r.lto_item_commons?.item_category || '').trim(),
     }));
 
   return {
@@ -222,9 +223,10 @@ async function getPurchaserMap(lto, itemNames) {
   const uniqueNames = Array.from(new Set(itemNames.filter(Boolean)));
   const map = {};
   if (uniqueNames.length === 0) return map;
-  const { data, error } = await lto.from('lto_items').select('item_name, purchaser').in('item_name', uniqueNames);
+  // Purchaser belongs to the item's common item (lto_item_commons).
+  const { data, error } = await lto.from('lto_items').select('item_name, lto_item_commons(purchaser)').in('item_name', uniqueNames);
   if (error) throw error;
-  (data || []).forEach((r) => { map[(r.item_name || '').trim()] = r.purchaser || null; });
+  (data || []).forEach((r) => { map[(r.item_name || '').trim()] = r.lto_item_commons?.purchaser || null; });
   return map;
 }
 
