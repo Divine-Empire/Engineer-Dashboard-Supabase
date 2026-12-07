@@ -11,3 +11,11 @@ export default function formatDate(dateStr) {
     return dateStr;
   }
 }
+
+// dd-mm-yyyy hh:mm am/pm ('' when empty; an unparseable value is returned as-is).
+export function formatDateTime(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return String(v);
+  return `${formatDate(v)} ${d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+}

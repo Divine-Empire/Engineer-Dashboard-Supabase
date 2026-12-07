@@ -12,7 +12,7 @@ import { fetchEquipmentOptions, fetchEquipmentConflicts, formatEquipments } from
 import EquipmentSelect from "./EquipmentSelect";
 import { sendTadaApprovalEmail } from "../../lib/notifications/email";
 import { enquiryTypeList, enquiryTypeText } from "../../lib/enquiryType";
-import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, filterControlClass } from "../../components/shared";
+import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, filterControlClass, ControlsToggle, controlsClass } from "../../components/shared";
 import formatDisplayDate from "../../utils/formatDate";
 import { useAuthStore } from "../../store/authStore";
 import { useStageList, PAGE_SIZES } from "../../hooks/use-stage-list";
@@ -29,9 +29,9 @@ const FILTERS = [
 const ADMIN_VIEWS = { pending: VIEWS.pending, equipments: "engg_v_tada_equipments", history: VIEWS.history };
 const TAB_LABELS = { pending: "Pending", history: "History", equipments: "Equipments Updation" };
 const ORDER = {
-  pending: [{ column: "created_at", ascending: false }],
-  history: [{ column: "created_at", ascending: false }],
-  equipments: [{ column: "created_at", ascending: false }],
+  pending: [{ column: "tada_planned", ascending: false, nullsFirst: false }],
+  history: [{ column: "tada_planned", ascending: false, nullsFirst: false }],
+  equipments: [{ column: "tada_planned", ascending: false, nullsFirst: false }],
 };
 const COLUMNS = [
   { key: "tadaPlanned", label: "Planned", defaultVisible: true },
@@ -209,6 +209,8 @@ const TRANSPORT_OPTIONS = ["By Bus", "By Train", "By Air", "By Personal Vehicle"
 const PERSONAL_VEHICLE = "By Personal Vehicle";
 
 export default function TADA() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [showTADAModal, setShowTADAModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [formData, setFormData] = useState({});
@@ -570,6 +572,8 @@ export default function TADA() {
       {/* One toolbar row */}
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={list.tabs} activeTab={list.tab} onChange={list.setTab} label="TADA views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch
           value={list.search}
           onChange={list.setSearch}
@@ -582,7 +586,7 @@ export default function TADA() {
             aria-label={f.label}
             value={list.filterValues[f.key]}
             onChange={(e) => list.setFilter(f.key, e.target.value)}
-            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px]`}
+            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px] max-md:hidden`}
           >
             <option value="all">{f.allLabel}</option>
             {list.filterOptions[f.key].map((v) => (
@@ -600,6 +604,7 @@ export default function TADA() {
           <RefreshCw className={`h-4 w-4 ${list.fetching ? "animate-spin" : ""}`} aria-hidden="true" />
         </button>
         <ColumnSelector {...list.columnPanel} />
+        </div>
       </div>
       <FilterChips chips={list.chips} onClearAll={list.clearAll} />
 

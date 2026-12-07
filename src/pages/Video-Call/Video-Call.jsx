@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Trash2, RefreshCw } from 'lucide-react';
 import ModalWrapper from '../../components/ModalWrapper';
-import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass } from '../../components/shared';
-import formatDate from '../../utils/formatDate';
+import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass, ControlsToggle, controlsClass } from '../../components/shared';
+import formatDate, { formatDateTime } from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { supabase } from '../../lib/supabase/client';
 import { fetchDropdownRows } from '../../lib/supabase/dropdown';
@@ -22,13 +22,14 @@ const FILTERS = [
   { key: 'serviceLocation', column: 'service_location', label: 'Location', allLabel: 'All Locations' },
 ];
 const ORDER = {
-  pending: [{ column: 'created_at', ascending: true }],
-  history: [{ column: 'created_at', ascending: false }],
+  pending: [{ column: 'planned_at', ascending: false, nullsFirst: false }],
+  history: [{ column: 'planned_at', ascending: false, nullsFirst: false }],
 };
 
 // Columns the user may toggle. `defaultVisible` = the original default set.
 // Remarks (the attempt's own) exist only on History; Engineer Assign is admin-only.
 const ALL_COLUMNS = [
+  { key: 'planned', label: 'Planned', defaultVisible: true },
   { key: 'ticketId', label: 'Ticket-ID', defaultVisible: true },
   { key: 'companyName', label: 'Company Name', defaultVisible: true },
   { key: 'clientName', label: 'Client Name', defaultVisible: true },
@@ -42,10 +43,8 @@ const ALL_COLUMNS = [
   { key: 'videoCallServicesSolve', label: 'Video Call Services Solve', defaultVisible: true, tabs: ['history'] },
   { key: 'otpVerifications', label: 'OTP Verifications', defaultVisible: true, tabs: ['history'] },
   { key: 'ticketAttachment', label: 'Ticket Attachment', defaultVisible: true },
-  { key: 'planned', label: 'Planned', defaultVisible: true },
   { key: 'actual', label: 'Actual', defaultVisible: true, tabs: ['history'] },
   { key: 'callingTime', label: 'Calling Time', defaultVisible: true },
-  { key: 'timeStemp', label: 'Date', defaultVisible: true },
   { key: 'sourceOfEnquiry', label: 'Source of enquiry', defaultVisible: false },
   { key: 'callType', label: 'Call type', defaultVisible: false },
   { key: 'enquiryReceiverName', label: 'Enquiry Receiver Name', defaultVisible: false },
@@ -210,6 +209,7 @@ function renderCell(key, t) {
     case 'timeStemp':
       return <Cell key={key}>{formatDate(t.timeStemp)}</Cell>;
     case 'planned':
+      return <Cell key={key}>{formatDateTime(t.planned) || '-'}</Cell>;
     case 'actual':
       return <Cell key={key}>{t[key] ? formatDate(t[key]) : '-'}</Cell>;
     case 'ticketId':
@@ -241,6 +241,8 @@ function renderCell(key, t) {
 }
 
 export default function VideoCall() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [selectedSale, setSelectedSale] = useState(null); // the selected ticket for the modal
   const [masterData, setMasterData] = useState({});
   const { user } = useAuthStore();
@@ -280,6 +282,8 @@ export default function VideoCall() {
       {/* One toolbar row */}
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={list.tabs} activeTab={list.tab} onChange={list.setTab} label="Video call views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch
           value={list.search}
           onChange={list.setSearch}
@@ -292,7 +296,7 @@ export default function VideoCall() {
             aria-label={f.label}
             value={list.filterValues[f.key]}
             onChange={(e) => list.setFilter(f.key, e.target.value)}
-            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px]`}
+            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px] max-md:hidden`}
           >
             <option value="all">{f.allLabel}</option>
             {list.filterOptions[f.key].map((v) => (
@@ -310,6 +314,7 @@ export default function VideoCall() {
           <RefreshCw className={`h-4 w-4 ${list.fetching ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
         <ColumnSelector {...list.columnPanel} />
+        </div>
       </div>
       <FilterChips chips={list.chips} onClearAll={list.clearAll} />
 

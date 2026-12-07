@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { FileText, RefreshCw, Eye, ClipboardCheck } from 'lucide-react';
 import ModalWrapper from '../../components/ModalWrapper';
-import { StatusTabs, FilterSearch, FilterChips, DataTable, StatusBadge } from '../../components/shared';
+import { StatusTabs, FilterSearch, FilterChips, DataTable, StatusBadge, ControlsToggle, controlsClass } from '../../components/shared';
 import formatDate from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
@@ -107,6 +107,8 @@ function SearchableSrnDropdown({ value, onChange, options, placeholder }) {
 //   - The row's own pendingQty > 0 is Pending, 0 is Completed.
 //   - Damage qty/reason/image and receivedQty come from pfms_material-received via the lift.
 export default function MaterialTesting() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   const queryClient = useQueryClient();
   const [tab, setTabState] = useState('pending');
   const [search, setSearchState] = useState('');
@@ -173,6 +175,8 @@ export default function MaterialTesting() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={tabs} activeTab={tab} onChange={setTab} label="Material testing views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch value={search} onChange={setSearch} placeholder="Search indent, lift, item, vendor, PO, invoice..." className="min-w-[220px] flex-1" />
         <button
           type="button"
@@ -183,6 +187,7 @@ export default function MaterialTesting() {
         >
           <RefreshCw className={`h-4 w-4 ${listQ.isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
+        </div>
       </div>
       <FilterChips chips={chips} onClearAll={() => setSearch('')} />
 

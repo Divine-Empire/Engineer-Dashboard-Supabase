@@ -10,6 +10,8 @@ const PAGE_TITLES = [
   ['/repair-status', 'Repair Status'],
   ['/material-testing', 'Material Testing'],
   ['/tada', 'TADA'],
+  ['/warehouse', 'Warehouse'],
+  ['/create-indent', 'Create Indent'],
   ['/site-visit-otp-verification', 'OTP Verification'],
 ];
 
@@ -44,8 +46,8 @@ const Header = ({ onMenuClick, user }) => {
           >
             <Menu size={20} />
           </button>
-          <div className="hidden lg:block">
-            <p className="text-xl font-bold text-slate-800">{getStageName()}</p>
+          <div className="min-w-0">
+            <p className="truncate text-base font-bold text-slate-800 lg:text-xl">{getStageName()}</p>
           </div>
         </div>
 

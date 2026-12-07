@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Loader2, CheckCircle2 } from 'lucide-react';
 import ModalWrapper from '../../components/ModalWrapper';
-import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable } from '../../components/shared';
-import formatDate from '../../utils/formatDate';
+import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, ControlsToggle, controlsClass } from '../../components/shared';
+import formatDate, { formatDateTime } from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
 import { supabase } from '../../lib/supabase/client';
@@ -13,8 +13,8 @@ import { scopeBy, scopeNames } from '../../lib/pagedView';
 // search, engineer scope and counts run in SQL, one page per request.
 const VIEWS = { pending: 'engg_v_service_installation_pending', history: 'engg_v_service_installation_history' };
 const COLUMNS = [
-  { key: 'siNo', label: 'SI NO' },
   { key: 'planned', label: 'Planned Date' },
+  { key: 'siNo', label: 'SI NO' },
   { key: 'actual', label: 'Actual Date', tabs: ['history'] },
   { key: 'companyName', label: 'Company Name' },
   { key: 'contactPerson', label: 'Contact Person' },
@@ -26,8 +26,8 @@ const COLUMNS = [
   { key: 'remarks', label: 'Remarks' },
 ];
 const ORDER = {
-  pending: [{ column: 'planned_at', ascending: false }],
-  history: [{ column: 'planned_at', ascending: false }],
+  pending: [{ column: 'planned_at', ascending: false, nullsFirst: false }],
+  history: [{ column: 'planned_at', ascending: false, nullsFirst: false }],
 };
 
 const mapRow = (r) => ({
@@ -59,6 +59,7 @@ function renderCell(key, item) {
     case 'siNo':
       return <td key={key} className="px-3.5 py-2 whitespace-nowrap align-middle"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{item.siNo}</span></td>;
     case 'planned':
+      return <Cell key={key}>{formatDateTime(item.planned) || '-'}</Cell>;
     case 'actual':
       return <Cell key={key}>{item[key] ? formatDate(item[key]) : '-'}</Cell>;
     case 'companyName':
@@ -69,6 +70,8 @@ function renderCell(key, item) {
 }
 
 export default function ServiceInstallation() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   // Selected rows are kept as objects (id -> row) so a selection survives page changes and
   // the Completed dialog can still list them.
   const [selected, setSelected] = useState(() => new Map());
@@ -144,6 +147,8 @@ export default function ServiceInstallation() {
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={list.tabs} activeTab={list.tab} onChange={changeTab} label="Service installation views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch
           value={list.search}
           onChange={list.setSearch}
@@ -170,6 +175,7 @@ export default function ServiceInstallation() {
           <RefreshCw className={`h-4 w-4 ${list.fetching ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
         <ColumnSelector {...list.columnPanel} />
+        </div>
       </div>
       <FilterChips chips={list.chips} onClearAll={list.clearAll} />
 

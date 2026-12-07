@@ -15,7 +15,7 @@ import { Loader2Icon, LoaderIcon, RefreshCw, ShieldCheck } from "lucide-react";
 import { supabase } from "../../lib/supabase/client";
 import { sendSiteVisitOtpNotification } from "../../lib/notifications/whatsapp";
 import { computeCrmVerificationPlanned } from "../../lib/supabase/stagePlanning";
-import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass } from "../../components/shared";
+import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass, ControlsToggle, controlsClass } from "../../components/shared";
 import formatDisplayDate from "../../utils/formatDate";
 import { useAuthStore } from "../../store/authStore";
 import { useStageList, PAGE_SIZES } from "../../hooks/use-stage-list";
@@ -26,11 +26,11 @@ import { scopeBy, scopeNames } from "../../lib/pagedView";
 //   Pending = no sss_otp_verification row yet; History = a row exists.
 const VIEWS = { pending: "engg_v_otp_verification_pending", history: "engg_v_otp_verification_history" };
 const ORDER = {
-  pending: [{ column: "created_at", ascending: false }],
-  history: [{ column: "created_at", ascending: false }],
+  pending: [{ column: "otp_planned", ascending: false, nullsFirst: false }],
+  history: [{ column: "otp_planned", ascending: false, nullsFirst: false }],
 };
 const ALL_COLUMNS = [
-  { key: "timeStemp", label: "Date" },
+  { key: "otpPlanned", label: "Planned", tabs: ["pending", "history"] },
   { key: "ticketId", label: "Ticket ID" },
   { key: "clientName", label: "Client Name" },
   { key: "companyName", label: "Company Name", tabs: ["pending"] },
@@ -38,7 +38,6 @@ const ALL_COLUMNS = [
   { key: "machineName", label: "Machine Name", tabs: ["pending"] },
   { key: "svEngineer", label: "Site Visit Engineer", tabs: ["pending"] },
   { key: "vcEngineer", label: "Video Call Engineer", tabs: ["pending"] },
-  { key: "otpPlanned", label: "Planned", tabs: ["pending", "history"] },
   { key: "otpActual", label: "Actual", tabs: ["history"] },
   { key: "travelDate", label: "Travel Date", tabs: ["pending"] },
   { key: "returnDate", label: "Return Date", tabs: ["pending"] },
@@ -132,6 +131,8 @@ function renderCell(key, t) {
 }
 
 export default function SiteVisitOTPVerification() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [showApprovalModal, setShowApprovalModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [formData, setFormData] = useState({});
@@ -419,6 +420,8 @@ export default function SiteVisitOTPVerification() {
       {/* One toolbar row */}
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={list.tabs} activeTab={list.tab} onChange={list.setTab} label="OTP verification views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch
           value={list.search}
           onChange={list.setSearch}
@@ -449,6 +452,7 @@ export default function SiteVisitOTPVerification() {
           <RefreshCw className={`h-4 w-4 ${list.fetching ? "animate-spin" : ""}`} aria-hidden="true" />
         </button>
         <ColumnSelector {...list.columnPanel} />
+        </div>
       </div>
       <FilterChips chips={list.chips} onClearAll={list.clearAll} />
 

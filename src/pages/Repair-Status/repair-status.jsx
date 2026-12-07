@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { RefreshCw, Wrench, Plus, Trash2, Loader2 } from 'lucide-react';
 import ModalWrapper from '../../components/ModalWrapper';
-import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass } from '../../components/shared';
+import { StatusTabs, FilterSearch, FilterChips, ColumnSelector, DataTable, StatusBadge, filterControlClass, ControlsToggle, controlsClass } from '../../components/shared';
 import formatDate from '../../utils/formatDate';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '../../store/authStore';
@@ -18,8 +18,8 @@ const FILTERS = [
   { key: 'serviceLocation', column: 'service_location', label: 'Location', allLabel: 'All Locations' },
 ];
 const COLUMNS = [
+  { key: 'planned', label: 'Planned' },
   { key: 'ticketId', label: 'Ticket ID' },
-  { key: 'date', label: 'Date' },
   { key: 'clientName', label: 'Client Name' },
   { key: 'companyName', label: 'Company Name' },
   { key: 'machineName', label: 'Machine Name' },
@@ -31,8 +31,8 @@ const COLUMNS = [
   { key: 'remarks', label: 'Remarks' },
 ];
 const ORDER = {
-  pending: [{ column: 'created_at', ascending: true }],
-  history: [{ column: 'created_at', ascending: false }],
+  pending: [{ column: 'planned', ascending: false, nullsFirst: false }],
+  history: [{ column: 'planned', ascending: false, nullsFirst: false }],
 };
 
 // View row -> the shape the row renderers and ProcessModal already use.
@@ -40,6 +40,7 @@ const ORDER = {
 const mapRow = (r) => ({
   id: r.id,
   timeStemp: r.ticket_created_at || '',
+  planned: r.planned || '',
   ticketId: r.ticket_id || '',
   clientName: r.client_name || '',
   phoneNumber: r.phone_number || '',
@@ -66,8 +67,8 @@ function renderCell(key, t) {
   switch (key) {
     case 'ticketId':
       return <td key={key} className="px-3.5 py-2 whitespace-nowrap align-middle"><span className="rounded bg-secondary px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">{t.ticketId}</span></td>;
-    case 'date':
-      return <Cell key={key}>{formatDate(t.timeStemp)}</Cell>;
+    case 'planned':
+      return <Cell key={key}>{t.planned ? `${formatDate(t.planned)} ${new Date(t.planned).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}` : '-'}</Cell>;
     case 'clientName':
       return <Cell key={key} className="font-semibold">{t.clientName || '-'}</Cell>;
     case 'repairStatus':
@@ -82,6 +83,8 @@ function renderCell(key, t) {
 }
 
 export default function RepairStatus() {
+  // Phones: the toolbar controls fold away behind the slider button (closed by default).
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [engineerList, setEngineerList] = useState([]);
   const { user } = useAuthStore();
@@ -127,6 +130,8 @@ export default function RepairStatus() {
       {/* One toolbar row */}
       <div className="flex flex-wrap items-center gap-2">
         <StatusTabs tabs={list.tabs} activeTab={list.tab} onChange={list.setTab} label="Repair status views" />
+        <ControlsToggle open={controlsOpen} onToggle={() => setControlsOpen((o) => !o)} />
+        <div className={controlsClass(controlsOpen)}>
         <FilterSearch
           value={list.search}
           onChange={list.setSearch}
@@ -139,7 +144,7 @@ export default function RepairStatus() {
             aria-label={f.label}
             value={list.filterValues[f.key]}
             onChange={(e) => list.setFilter(f.key, e.target.value)}
-            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px]`}
+            className={`${filterControlClass} !w-auto min-w-[140px] max-w-[200px] max-md:hidden`}
           >
             <option value="all">{f.allLabel}</option>
             {list.filterOptions[f.key].map((v) => (
@@ -157,6 +162,7 @@ export default function RepairStatus() {
           <RefreshCw className={`h-4 w-4 ${list.fetching ? 'animate-spin' : ''}`} aria-hidden="true" />
         </button>
         <ColumnSelector {...list.columnPanel} />
+        </div>
       </div>
       <FilterChips chips={list.chips} onClearAll={list.clearAll} />
 

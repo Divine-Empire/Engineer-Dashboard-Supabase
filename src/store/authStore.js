@@ -27,9 +27,13 @@ export function buildUser(payload) {
 }
 
 // Admins see every page; engineers only their granted page keys.
+// Pages only admins may open, whatever page grants an account carries.
+const ADMIN_ONLY_PAGES = ['warehouse'];
+
 export function canAccess(user, key) {
   if (!user) return false;
   if (user.role === 'ADMIN') return true;
+  if (ADMIN_ONLY_PAGES.includes(key)) return false;
   return Array.isArray(user.pages) && user.pages.includes(key);
 }
 

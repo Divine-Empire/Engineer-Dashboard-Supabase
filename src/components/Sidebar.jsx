@@ -11,7 +11,8 @@ import {
   ClipboardCheck,
   Car,
   ShieldCheck,
-  FilePlus
+  FilePlus,
+  Warehouse
 } from 'lucide-react';
 import { useAuthStore, canAccess } from '../store/authStore';
 
@@ -19,6 +20,7 @@ const ALL_MENU_ITEMS = [
   { path: '/dashboard', key: 'dashboard', icon: LayoutGrid, label: 'Dashboard' },
   { path: '/service-installation', key: 'service-installation', icon: ClipboardCheck, label: 'Service Installation' },
   { path: '/video-call', key: 'video-call', icon: Phone, label: 'Video Call' },
+  { path: '/warehouse', key: 'warehouse', icon: Warehouse, label: 'Warehouse' },
   { path: '/repair-status', key: 'repair-status', icon: Wrench, label: 'Repair Status' },
   { path: '/material-testing', key: 'material-testing', icon: Handshake, label: 'Material Testing' },
   { path: '/create-indent', key: 'create-indent', icon: FilePlus, label: 'Create Indent' },

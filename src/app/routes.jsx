@@ -14,6 +14,7 @@ const PAGE_ORDER = [
   'create-indent',
   'tada',
   'site-visit-otp-verification',
+  'warehouse',
 ];
 
 // Route guard: a page outside user.pages redirects to the first allowed page, or
@@ -38,6 +39,7 @@ const RepairStatus = lazy(() => import('../pages/Repair-Status/repair-status'));
 const ServiceInstallation = lazy(() => import('../pages/service-installation/service-installation'));
 const TADA = lazy(() => import('../pages/TADA/TADA'));
 const SiteVisitOTPVerification = lazy(() => import('../pages/OTP-Verification/SiteVisitOTPVerification'));
+const Warehouse = lazy(() => import('../pages/Warehouse/Warehouse'));
 const CreateIndent = lazy(() => import('../pages/Create-Indent/CreateIndent'));
 
 export default function AppRoutes() {
@@ -55,6 +57,7 @@ export default function AppRoutes() {
           <Route path="/service-installation" element={<RequirePage pageKey="service-installation"><ServiceInstallation /></RequirePage>} />
           <Route path="/tada" element={<RequirePage pageKey="tada"><TADA /></RequirePage>} />
           <Route path="/site-visit-otp-verification" element={<RequirePage pageKey="site-visit-otp-verification"><SiteVisitOTPVerification /></RequirePage>} />
+          <Route path="/warehouse" element={<RequirePage pageKey="warehouse"><Warehouse /></RequirePage>} />
           <Route path="/create-indent" element={<RequirePage pageKey="create-indent"><CreateIndent /></RequirePage>} />
         </Route>
 

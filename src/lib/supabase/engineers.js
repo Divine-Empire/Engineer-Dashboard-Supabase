@@ -1,13 +1,12 @@
 import { supabase } from "./client";
 
 /**
- * Engineer names from the engineer master (public.sss_engineer_contacts),
- * sorted, trimmed and de-duplicated. Replaces the retired sss_dropdown
- * category `engineer_assign_name`.
+ * Engineer names from public.engineer_list (logins whose role is Engineer and who can log in),
+ * sorted, trimmed and de-duplicated. The single source for every engineer dropdown.
  */
 export async function fetchEngineerNames() {
   const { data, error } = await supabase
-    .from("sss_engineer_contacts")
+    .from("engineer_list")
     .select("engineer_name")
     .order("engineer_name");
   if (error) throw error;

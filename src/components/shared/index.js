@@ -7,3 +7,4 @@ export { default as DataTable } from './DataTable';
 export { default as PaginationBar } from './PaginationBar';
 export { EmptyState, ErrorState } from './TableStates';
 export { default as StatusBadge } from './StatusBadge';
+export { default as ControlsToggle, controlsClass } from './ControlsToggle';

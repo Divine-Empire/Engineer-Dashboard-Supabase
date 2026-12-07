@@ -47,7 +47,7 @@ export async function fetchViewPage(
   if (scope) q = scope(q);
   for (const [col, val] of Object.entries(filters)) if (val && val !== 'all') q = q.eq(col, val);
   if (search.trim()) q = q.ilike('search_text', `%${likeTerm(search.trim())}%`);
-  for (const o of order) q = q.order(o.column, { ascending: o.ascending ?? true });
+  for (const o of order) q = q.order(o.column, { ascending: o.ascending ?? true, ...(o.nullsFirst === undefined ? {} : { nullsFirst: o.nullsFirst }) });
   q = q.order('id');
   const from = (page - 1) * pageSize;
   const { data, error, count } = await q.range(from, from + pageSize - 1);
