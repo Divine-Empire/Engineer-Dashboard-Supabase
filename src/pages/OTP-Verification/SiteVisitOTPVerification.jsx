@@ -66,7 +66,6 @@ const mapRow = (r) => ({
   engineerAssign: r.engineer_assign || "",
   svEngineer: r.sv_engineer || "",
   vcEngineer: r.vc_engineer || "",
-  CREName: r.cre_name || "",
   otpPlanned: r.otp_planned || "",
   otpActual: r.otp_actual || "",
   travelDate: r.travel_date || "",

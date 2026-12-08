@@ -103,7 +103,6 @@ const mapRow = (r) => ({
   quotationPdfLink: r.quotation_pdf_link || "",
   dateOfVisit: r.date_of_visit || "",
   transportation: r.transportation || "",
-  CREName: r.cre_name || "",
   travelDate: r.travel_date || "",
   returnDate: r.return_date || "",
   destinationInput: r.destination || "",

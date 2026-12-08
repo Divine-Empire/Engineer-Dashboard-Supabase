@@ -204,7 +204,6 @@ async function fetchCalendarEvents({ start, end }, scope) {
     returnDate: r.return_date || '',
     expectedCompletionDate: r.expected_completion_date || '',
     expectedCompletionTime: r.type === 'Video Call' ? formatCallTime(String(r.video_call_time || '').trim()) : r.expected_completion_time || '',
-    CREName: r.cre_name || '',
     type: r.type,
   }));
 }
@@ -899,7 +898,6 @@ export default function Dashboard() {
           engineer_assign: newEnquiryData.engineerAssign || "",
           // OTP only when Video-Call is "Yes", same as the old sheet logic.
           otp: newEnquiryData.videoCall === "Yes" ? generateSixDigitOTP() : "",
-          cre_name: user?.name || "",
         };
 
         // Gate "Warranty Check" (the next stage) with a planned-by timestamp,

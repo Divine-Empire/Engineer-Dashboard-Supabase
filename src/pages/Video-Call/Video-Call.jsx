@@ -161,7 +161,6 @@ const mapRow = (r) => {
     serviceType: s(r.service_type),
     otpVarificationStatus: s(r.regeneration_status),
     audioUrl: s(r.audio_link),
-    CREName: s(r.cre_name),
     remarks: s(r.remarks),
     itemQty: r.item_qty ? JSON.stringify(r.item_qty) : '',
     videoCallTime: formatCallTime(s(r.video_call_time)),
